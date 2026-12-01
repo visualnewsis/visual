@@ -348,7 +348,7 @@ const SFX = {
 const CAP = {
   select: '띠링', eat: '냠냠 · 부침개 먹는 소리', warn: '삐삐 · 경고음', door: '끼이익 · 대문 여는 소리', good: '짠! · 성공 효과음',
   bad: '뿌우 · 아쉬운 효과음', water: '꿀꺽 · 물 마시는 소리', breath: '후우 · 숨 고르는 소리', dish: '달그락 · 그릇 소리',
-  flip: '와장창 · 큰상 엎어지는 소리',
+  flip: '와장창 · 큰상 엎어지는 소리', whoosh: '휘이잉 · 큰상이 천천히 들리는 소리',
 };
 let capTimer = 0;
 let audioUnlocked = false;
@@ -370,6 +370,7 @@ function sfx(kind) {
   try {
     let t = c.currentTime;
     if (kind === 'flip') { crash(t); return; }
+    if (kind === 'whoosh') { whoosh(t); return; }
     SFX[kind].forEach(([f, d]) => {
       const o = c.createOscillator(), g = c.createGain();
       o.type = kind === 'breath' ? 'sine' : 'square'; o.frequency.value = f;
@@ -435,13 +436,52 @@ function kick(t, vol) {
   o.connect(g); g.connect(music.gain); o.start(t); o.stop(t + .2);
 }
 function crash(t) {
-  // 큰상이 넘어가는 둔탁한 소리 + 그릇이 흩어지는 소리
+  // 슬로모션처럼 낮고 길게 늘어진 '쿵' + 그릇이 흩어지는 소리
   const c = actx, o = c.createOscillator(), g = c.createGain();
-  o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(30, t + .5);
-  g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.001, t + .6);
-  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + .65);
-  noise(t, 1.2, .25, 400, c.destination);
-  for (let i = 0; i < 6; i++) noise(t + .15 + i * .11 + Math.random() * .05, .12, .12, 3000 + i * 400, c.destination);
+  o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(24, t + 1.4);
+  g.gain.setValueAtTime(.55, t); g.gain.exponentialRampToValueAtTime(.001, t + 1.6);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 1.7);
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.connect(c.destination);
+  noise(t, 2.2, .3, 120, lp);
+  for (let i = 0; i < 7; i++) noise(t + .25 + i * .22 + Math.random() * .08, .3, .07, 1800 + i * 250, lp);
+}
+function whoosh(t) {
+  // 큰상이 천천히 들리는 바람 소리(대역 필터를 쓸어 올린다)
+  const c = actx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  if (!noiseBuf) noise(t, .001, .0001, 100, c.destination);
+  s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.2;
+  f.frequency.setValueAtTime(200, t); f.frequency.exponentialRampToValueAtTime(900, t + 2.5); f.frequency.exponentialRampToValueAtTime(260, t + 5);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + 1.6); g.gain.linearRampToValueAtTime(0, t + 5);
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + 5.1);
+}
+// 피아노 비슷한 소리(배음 몇 개 + 자연 감쇠)
+function piano(t, note, vol, dur, wet) {
+  const c = actx;
+  [[1, 'sine', 1], [2, 'triangle', .22], [3, 'sine', .07]].forEach(([m, type, a]) => {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = midi(note) * m;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * a, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur / m);
+    o.connect(g); g.connect(wet && music.wet ? music.wet : music.gain); o.start(t); o.stop(t + dur / m + .05);
+  });
+}
+// 현악 패드(톱니파 두 개를 살짝 어긋나게 + 저역 필터, 천천히 차오르고 사라진다)
+function strings(t, notes, dur, vol) {
+  const c = actx;
+  notes.forEach(n => [-8, 8].forEach(det => {
+    const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+    o.type = 'sawtooth'; o.frequency.value = midi(n); o.detune.value = det;
+    f.type = 'lowpass'; f.frequency.value = 850;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 1.6); g.gain.setValueAtTime(vol, t + dur - .4); g.gain.linearRampToValueAtTime(.0001, t + dur + 1.2);
+    o.connect(f); f.connect(g); g.connect(music.wet || music.gain); o.start(t); o.stop(t + dur + 1.3);
+  }));
+}
+let irBuf = null;
+function impulse(c) {
+  // 넓은 홀 잔향(합성 임펄스 응답)
+  if (irBuf) return irBuf;
+  const len = Math.round(c.sampleRate * 3.8), b = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8); }
+  return (irBuf = b);
 }
 const TRACKS = {
   main: {
@@ -459,23 +499,25 @@ const TRACKS = {
       noise(t, .03, s % 2 ? .02 : .035, 7000);
     },
   },
+  // 아련한 단조 발라드: Am–F–C–G–Am–F–G–E7, 피아노 아르페지오 + 현악 패드 + 긴 잔향
   ballad: {
-    bpm: 68,
-    chords: [[48, [60, 64, 67]], [47, [59, 62, 67]], [45, [57, 60, 64]], [43, [55, 59, 64]], [41, [57, 60, 65]], [40, [55, 60, 64]], [38, [57, 62, 65]], [43, [55, 59, 62]]],
+    bpm: 56,
+    chords: [[45, [57, 60, 64]], [41, [57, 60, 65]], [48, [55, 60, 64]], [43, [55, 59, 62]], [45, [57, 60, 64]], [41, [53, 57, 60]], [43, [55, 59, 62]], [40, [56, 59, 62]]],
     // [음, 길이(8분음표 개수)]
-    mel: [[[76, 3], [74, 1], [72, 2], [74, 2]], [[71, 4], [67, 2], [72, 2]], [[72, 3], [71, 1], [69, 2], [72, 2]], [[67, 6], [0, 2]],
-      [[69, 2], [72, 2], [77, 3], [76, 1]], [[76, 2], [74, 2], [72, 4]], [[74, 2], [77, 2], [76, 2], [74, 2]], [[74, 4], [71, 2], [74, 2]]],
+    mel: [[[76, 4], [74, 2], [72, 2]], [[72, 3], [69, 1], [69, 4]], [[67, 2], [72, 2], [76, 4]], [[74, 6], [0, 2]],
+      [[76, 2], [77, 2], [79, 4]], [[81, 3], [79, 1], [77, 4]], [[76, 2], [74, 2], [71, 4]], [[68, 4], [71, 2], [74, 2]]],
     play(i, t, sd) {
       const bar = Math.floor(i / 8) % 8, s = i % 8, [root, ch] = this.chords[bar];
+      const intro = i < 16 && !music.looped;        // 처음 두 마디는 피아노만
       let at = 0;
-      this.mel[bar].forEach(([n, len]) => {
-        if (at === s && n) { voice(t, n, len * sd * .95, 'sine', .12, { a: .05, r: .3, vib: 3.5, wet: true }); voice(t, n - 12, len * sd * .9, 'triangle', .03, { a: .05, r: .3 }); }
+      if (!intro) this.mel[bar].forEach(([n, len]) => {
+        if (at === s && n) { voice(t, n, len * sd, 'sine', .085, { a: .12, r: .6, vib: 4, wet: true }); voice(t, n + 12, len * sd * .8, 'sine', .012, { a: .3, r: .6, wet: true }); }
         at += len;
       });
-      const arp = [ch[0], ch[1], ch[2], ch[0] + 12, ch[2], ch[1], ch[2], ch[0] + 12];
-      voice(t, arp[s], sd * 1.8, 'triangle', .04, { r: sd, wet: true });
-      if (s === 0) { voice(t, root, sd * 7.8, 'sine', .15, { a: .03, r: .5 }); ch.forEach(m => voice(t, m, sd * 7.8, 'sine', .018, { a: .4, r: .8, wet: true })); kick(t, .18); }
-      if (s === 4) noise(t, .25, .05, 900, music.wet);
+      const arp = [ch[0] - 12, ch[0], ch[1], ch[2], ch[0] + 12, ch[2], ch[1], ch[0]];
+      piano(t, arp[s], .07, sd * 6, true);
+      if (s === 0) { piano(t, root, .13, sd * 9); strings(t, ch, sd * 8, intro ? .004 : .009); }
+      if (i === 63) music.looped = true;
     },
   },
 };
@@ -501,14 +543,24 @@ function syncMusic() {
   music.gain = null; music.wet = null; music.track = null;
   if (!should) return;
   const c = audio(); if (!c) return;
-  const g = c.createGain();
-  g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(should === 'ballad' ? .9 : .6, c.currentTime + .6);
-  g.connect(c.destination);
-  // 발라드용 잔향(딜레이)
-  const wet = c.createGain(), dl = c.createDelay(1), fb = c.createGain();
-  dl.delayTime.value = .33; fb.gain.value = .32;
-  wet.connect(g); wet.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(g);
-  music.gain = g; music.wet = wet; music.track = should;
+  const g = c.createGain(), ballad = should === 'ballad';
+  g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(ballad ? 1 : .6, c.currentTime + (ballad ? 2.5 : .6));
+  if (ballad) {
+    // 발라드는 고음을 살짝 깎아 따뜻하고 먹먹하게
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000; g.connect(lp); lp.connect(c.destination);
+  } else g.connect(c.destination);
+  const wet = c.createGain();
+  if (ballad) {
+    // 넓은 홀 잔향 + 은은한 메아리
+    const cv = c.createConvolver(), wg = c.createGain(), dl = c.createDelay(1), fb = c.createGain();
+    cv.buffer = impulse(c); wg.gain.value = .85; dl.delayTime.value = .52; fb.gain.value = .25;
+    wet.connect(g); wet.connect(cv); cv.connect(wg); wg.connect(g); wet.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(cv);
+  } else {
+    const dl = c.createDelay(1), fb = c.createGain();
+    dl.delayTime.value = .33; fb.gain.value = .32;
+    wet.connect(g); wet.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(g);
+  }
+  music.gain = g; music.wet = wet; music.track = should; music.looped = false;
   music.step = 0; music.next = c.currentTime + .08;
   music.timer = setInterval(tick, 40);
   tick();
@@ -820,7 +872,8 @@ async function endGame(key, msg) {
   closeDialog();
   $('#ovBreath').hidden = true;
   $('#btnFlip').hidden = true;
-  await fade(msg || '명절 마무리', key === 'flip' ? 1800 : 1300);
+  await fade(msg || '명절 마무리', key === 'flip' ? 2600 : 1300);
+  hideFlipLayer();
   showEnding(key || evaluateEnding());
   unfade();
 }
@@ -1172,7 +1225,7 @@ function blocked(x, y) {
   for (const n of npcs) {
     if (n.walking) continue;
     const dn = Math.hypot(n.x - x, (n.y - y) * 1.4);
-    if (dn < .62 && dn <= Math.hypot(n.x - player.x, (n.y - player.y) * 1.4)) return true;
+    if (dn < .62 && Math.hypot(n.x - player.x, (n.y - player.y) * 1.4) >= .62) return true;
   }
   return false;
 }
@@ -1508,7 +1561,9 @@ function startGame() {
   fl.forEach((L, i) => followers.push({ x: player.x - .1 * (i + 1), y: player.y, dir: 'right', look: L, anim: 0 }));
   closeDialog();
   stage.classList.remove('in-house');
-  $('#btnFlip').hidden = true; $('#btnFlip').classList.remove('armed'); $('#flipFx').hidden = true;
+  // 지난 판에서 '진짜 엎어요?' 상태로 끝났어도 새 판은 처음 문구로 시작한다
+  $('#btnFlip').hidden = true; $('#btnFlip').classList.remove('armed'); $('#btnFlip').textContent = '🙃 상 엎기';
+  $('#flipFx').hidden = true; hideFlipLayer();
   $('#touch').classList.remove('off');
   $('#warn').hidden = true; $('#hint').hidden = true;
   setTrack('main');
@@ -1550,8 +1605,8 @@ function drawHouse(time) {
   layoutHouse();
   const P = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   if (state.flip) {
-    // 상 엎기: 카메라가 큰상 쪽으로 천천히 다가간다
-    const t = seats.table, z = 1 + .55 * easeIO(clamp((time - state.flip.t0) / FLIP_DUR / .35, 0, 1));
+    // 상 엎기: 카메라가 큰상 쪽으로 천천히 다가간다(위 3D 레이어와 같은 배율)
+    const t = seats.table, z = 1 + .3 * easeSine(clamp((time - state.flip.t0) / 3.2, 0, 1));
     c.save(); c.fillStyle = '#e7c37a'; c.fillRect(0, 0, LW, LH);
     c.translate(t.x + t.w / 2, t.y + t.h / 2); c.scale(z, z); c.translate(-(t.x + t.w / 2), -(t.y + t.h / 2));
   }
@@ -1582,9 +1637,8 @@ function drawHouse(time) {
     const L = NPC[id].look;
     if (F) {
       // 깜짝 놀라 두 손을 번쩍 들고 몸을 젖힌다(슬로모션)
-      const jump = fp > .1 ? Math.round(-Math.abs(Math.sin((time - F.t0) * 1.4 + s.x)) * 3) : 0;
+      const jump = fp > .1 ? Math.round(-Math.abs(Math.sin((time - F.t0) * .5 + s.x)) * 3) : 0;
       drawPerson(c, s.x, s.y + jump, L, { dir: s.dir, seated: true, wave: fp > .08, waveR: fp > .08, mouth: '#5a1a1a' });
-      if (fp > .12) { c.fillStyle = '#e0464f'; c.font = 'bold 8px sans-serif'; c.fillText(id === 'bigdad' ? '?!' : '!!', Math.round(s.x - 4), Math.round(s.y - 22 + jump)); }
       return;
     }
     const talking = state.speaker === id;
@@ -1595,7 +1649,7 @@ function drawHouse(time) {
   ['bigmom', 'bigdad', 'aunt'].forEach(drawRel);
   const cx = tb.x + tb.w / 2, cy = tb.y + tb.h / 2;
   if (F) {
-    drawFlip(c, P, tb, cx, cy, fp, time);
+    // 큰상과 음식은 위의 고해상도 레이어(drawFlipReal)가 그린다
     // 옆자리·앞줄
     ['uncle', 'cousin'].forEach(drawRel);
     if (isMarried()) drawPerson(c, seats.spouse.x, seats.spouse.y, LOOKS.spouse, { dir: 'up', seated: true, wave: fp > .1, waveR: fp > .1 });
@@ -1603,9 +1657,8 @@ function drawHouse(time) {
     const ps = seats.player;
     // 내가 벌떡 일어나 상을 넘기는 자세
     drawPerson(c, ps.x, ps.y - (fp < .1 ? fp * 40 : 4), playerLook(), { dir: 'up', wave: true, waveR: true });
-    drawFlipParts(c, fp);
     c.restore();
-    drawFlipFx(c, P, cx, cy, fp, time);
+    drawFlipReal(time);
     return { sx: ps.x, sy: ps.y - 20 };
   }
   // 큰상
@@ -1645,72 +1698,211 @@ function drawHouse(time) {
   return { sx: ps.x, sy: ps.y - 16 * (playerLook().scale || 1) };
 }
 const easeIO = t => (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-// 큰상이 앞쪽 모서리부터 들려 공중에서 한 바퀴 뒤집히고, 다리를 하늘로 향한 채 내려앉는다
-function drawFlip(c, P, tb, cx, cy, fp, time) {
-  const e = easeIO(clamp((fp - .06) / .62, 0, 1));
-  const lift = Math.sin(e * Math.PI) * Math.min(30, LH * .14);
-  const cs = Math.cos(e * Math.PI);                  // 1 → -1: 위아래가 뒤집힌다
-  // 원근감을 살리려 완전히 납작해지지 않게 한다
-  const sy = Math.sign(cs || -1) * Math.max(.32, Math.abs(cs));
-  c.save();
-  c.translate(cx, cy - lift - e * 4);
-  c.rotate(-.12 * Math.sin(e * Math.PI));
-  c.scale(1, sy);
-  const hw = tb.w / 2 + 4, hh = tb.h / 2;
-  // 다리(앞쪽 아래) → 뒤집히면 위로 향한다
-  c.fillStyle = '#5a2210'; c.fillRect(-hw + 4, hh, 7, 11); c.fillRect(hw - 11, hh, 7, 11);
-  c.fillStyle = '#6b2a14'; c.fillRect(-hw, hh - 3, hw * 2, 7);
-  c.fillStyle = sy > 0 ? '#a5492a' : '#7d3318'; c.fillRect(-hw, -hh, hw * 2, tb.h);
-  c.fillStyle = sy > 0 ? '#c8643c' : '#5e2610'; c.fillRect(-hw, -hh, hw * 2, 3);
-  if (sy < 0) { c.fillStyle = '#6b2a14'; for (let i = -hw + 10; i < hw - 6; i += 18) c.fillRect(i, -hh + 4, 2, tb.h - 8); }
-  c.restore();
+/* ===== 상 엎기: 실사풍 슬로모션 연출 =====
+ * 픽셀 장면 위에 고해상도 캔버스를 한 장 더 올려, 원근 3D로 계산한 큰상·그릇·음식을 그린다.
+ * 픽셀 장면은 CSS로 흐리게(피사계 심도) 처리하고, 필름 그레인·비네팅·레터박스로 영화 같은 화면을 만든다. */
+const SLOWMO = .26;                                    // 물리 시간 배율(작을수록 느리다)
+let flipCv = null, flipCtx = null, grainCv = null, grainT = 0;
+function flipLayer() {
+  if (!flipCv) {
+    flipCv = document.createElement('canvas');
+    flipCv.className = 'flip-layer'; flipCv.setAttribute('aria-hidden', 'true');
+    stage.insertBefore(flipCv, $('#headbars'));
+    flipCtx = flipCv.getContext('2d');
+  }
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = stage.clientWidth, h = stage.clientHeight;
+  if (flipCv.width !== Math.round(w * dpr) || flipCv.height !== Math.round(h * dpr)) { flipCv.width = Math.round(w * dpr); flipCv.height = Math.round(h * dpr); }
+  flipCv.hidden = false; stage.classList.add('flipping');
+  return { c: flipCtx, w, h, dpr };
 }
-// 날아가는 음식: 실제보다 느리게(슬로모션) 포물선을 그리며 빙글빙글 돈다
-function drawFlipParts(c, fp) {
-  if (fp < .1) return;
-  const tt = clamp((fp - .1) / .9, 0, 1) * 2.4;
-  state.flip.parts.forEach((p, i) => {
-    const x = p.x + p.vx * tt, y = p.y + p.vy * tt + 36 * tt * tt, r = p.r * 1.7;
-    // 잔상
-    c.fillStyle = 'rgba(255,255,255,.45)';
-    for (let k = 1; k <= 3; k++) c.fillRect(Math.round(x - p.vx * .05 * k), Math.round(y - (p.vy + 72 * tt) * .05 * k), 2, 2);
-    if (p.jeon) {
-      const w = Math.max(2, Math.abs(Math.cos(tt * p.spin)) * r * 2.2);
-      c.fillStyle = '#7a4a1a'; c.fillRect(Math.round(x - w / 2 - 1), Math.round(y - r * .7 - 1), Math.round(w + 2), Math.round(r * 1.4 + 2));
-      c.fillStyle = p.col; c.fillRect(Math.round(x - w / 2), Math.round(y - r * .7), Math.round(w), Math.round(r * 1.4));
-      c.fillStyle = '#5a8a3a'; c.fillRect(Math.round(x - 1), Math.round(y - 1), 2, 1);
-    } else {
-      blob(c, x, y, r + 1, '#2a1a12');
-      blob(c, x, y, r * (.7 + .3 * Math.abs(Math.sin(tt * p.spin + i))), p.col);
-    }
+function hideFlipLayer() { if (flipCv) flipCv.hidden = true; stage.classList.remove('flipping'); cv.style.transform = ''; }
+const easeSine = t => -(Math.cos(Math.PI * t) - 1) / 2;
+const smooth = t => t * t * (3 - 2 * t);
+function rgb(a, k) { return `rgb(${Math.round(clamp(a[0] * k, 0, 255))},${Math.round(clamp(a[1] * k, 0, 255))},${Math.round(clamp(a[2] * k, 0, 255))})`; }
+// 큰상 위 차림(상 기준 좌표: x 좌우, z 앞(-)·뒤(+))
+const FEAST = [
+  { kind: 'jeonplate', x: 0, z: 0, r: .1 }, { kind: 'bowl', x: -.3, z: -.12, r: .055, food: [235, 230, 215] }, { kind: 'bowl', x: .3, z: -.12, r: .055, food: [150, 90, 50], soup: true },
+  { kind: 'plate', x: -.36, z: .14, r: .065, food: [140, 190, 110] }, { kind: 'plate', x: .36, z: .14, r: .065, food: [215, 60, 50] },
+  { kind: 'plate', x: -.15, z: .18, r: .055, food: [245, 210, 220] }, { kind: 'plate', x: .15, z: .18, r: .055, food: [240, 200, 90] },
+  { kind: 'cup', x: -.43, z: -.2, r: .03 }, { kind: 'cup', x: .43, z: -.2, r: .03 }, { kind: 'bowl', x: 0, z: -.22, r: .05, food: [240, 240, 235] },
+];
+function drawFlipReal(time) {
+  const F = state.flip, { c, w, h, dpr } = flipLayer();
+  const el = time - F.t0, dt = clamp(el - (F.lastEl == null ? el : F.lastEl), 0, .05); F.lastEl = el;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const sc = w / LW, tb = seats.table;
+  const zoom = 1 + .3 * easeSine(clamp(el / 3.2, 0, 1));
+  const shake = F.shakeT ? Math.max(0, 1 - (el - F.shakeT) / .9) : 0;
+  const cx = (tb.x + tb.w / 2) * sc + Math.sin(el * 53) * 5 * shake, cy = (tb.y + tb.h / 2) * sc + Math.cos(el * 47) * 4 * shake;
+  // 크기·카메라
+  const W = tb.w * sc * zoom, D = W * .4, T = W * .028, L = W * .07;
+  const pitch = .6, cp = Math.cos(pitch), sp = Math.sin(pitch), dist = W * 2.1;
+  const yc0 = (L + T) * cp, zc0 = dist - (L + T) * sp, cy0 = cy + yc0 * dist / zc0;
+  let cam = F.cam || 0;
+  const proj = (x, y, z) => { const yc = y * cp + z * sp, zc = z * cp - y * sp + dist, k = dist / zc; return [cx + x * k, cy0 + cam - yc * k, zc, k]; };
+  // 큰상 움직임: 천천히 들려 뒤로 넘어가며 공중에서 멈춘 듯 느려졌다가 바닥에 엎어진다
+  const u = clamp((el - .9) / (FLIP_DUR - 2.6), 0, 1);
+  const th = Math.PI * 1.02 * easeSine(u);
+  const lift = Math.pow(Math.sin(u * Math.PI), .8) * W * .13;
+  const drop = (L - T) * smooth(clamp((u - .72) / .28, 0, 1));
+  const yaw = .2 * Math.sin(u * Math.PI), ct = Math.cos(th), st = Math.sin(th), cy2 = Math.cos(yaw), sy2 = Math.sin(yaw);
+  const xf = (x, y, z) => {
+    const ry = y - L, rz = z - D / 2;
+    let y2 = ry * ct - rz * st, z2 = ry * st + rz * ct;
+    y2 += L + lift - drop; z2 += D / 2;
+    return [x * cy2 + z2 * sy2, y2, -x * sy2 + z2 * cy2];
+  };
+  // 카메라가 큰상을 천천히 따라간다(뒤 픽셀 장면도 같이 움직인다)
+  const ctr = xf(0, L + T / 2, 0), want = clamp(cy - (proj(...ctr)[1] - cam), 0, h * .3);
+  cam = F.cam = cam + (want - cam) * Math.min(1, dt * 2.2);
+  cv.style.transform = `translateY(${cam.toFixed(1)}px)`;
+  // 바닥 그림자(가장자리가 흐린 타원)
+  const shadow = (x, z, rad, a) => {
+    if (a <= .01) return;
+    const p = proj(x, 0, z), rx = rad * p[3] * 1.3;
+    c.save(); c.translate(p[0], p[1]); c.scale(1, .42);
+    const gg = c.createRadialGradient(0, 0, 0, 0, 0, rx); gg.addColorStop(0, `rgba(20,10,5,${a})`); gg.addColorStop(1, 'rgba(20,10,5,0)');
+    c.fillStyle = gg; c.beginPath(); c.arc(0, 0, rx, 0, Math.PI * 2); c.fill(); c.restore();
+  };
+  const corners = [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2]].map(([x, z]) => xf(x, L, z));
+  const hgt = Math.max(0, ...corners.map(p => p[1])) / (W * .5);
+  // 부드러운 그림자: 화면 밖에 그린 도형의 그림자만 화면 안으로 떨어뜨린다(흐림 효과)
+  c.save(); const off = 10000;
+  c.shadowColor = `rgba(20,10,5,${.42 * (1 - clamp(hgt * .8, 0, .75))})`; c.shadowBlur = 18 + hgt * 40; c.shadowOffsetY = off * dpr; c.fillStyle = '#000';
+  c.beginPath();
+  corners.forEach((p, i) => { const s = proj(p[0] * (.92 + hgt * .1), 0, p[2] * .9); i ? c.lineTo(s[0], s[1] - off) : c.moveTo(s[0], s[1] - off); }); c.closePath(); c.fill(); c.restore();
+  // 큰상 면 만들기(상판 + 다리 4개)
+  const faces = [];
+  const LAC = [150, 46, 26], SIDE = [112, 36, 20], RAW = [186, 132, 82], LEG = [96, 34, 18];
+  const box = (x0, x1, y0, y1, z0, z1, top, side, bottom) => {
+    const v = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]].map(p => xf(...p));
+    [[3, 2, 6, 7, top, 'top'], [0, 1, 5, 4, bottom, 'bottom'], [0, 1, 2, 3, side], [4, 5, 6, 7, side], [0, 3, 7, 4, side], [1, 2, 6, 5, side]].forEach(([a, b, e, d, col, tag]) => faces.push({ v: [v[a], v[b], v[e], v[d]], col, tag }));
+  };
+  box(-W / 2, W / 2, L, L + T, -D / 2, D / 2, LAC, SIDE, RAW);
+  const lw = W * .035;
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => { const x = sx * (W / 2 - lw * 1.6), z = sz * (D / 2 - lw * 1.4); box(x - lw / 2, x + lw / 2, 0, L, z - lw / 2, z + lw / 2, LEG, LEG, LEG); });
+  // 상판 테두리 장식(턱)
+  box(-W / 2, W / 2, L + T, L + T * 1.6, -D / 2, -D / 2 + T * .8, SIDE, SIDE, SIDE);
+  box(-W / 2, W / 2, L + T, L + T * 1.6, D / 2 - T * .8, D / 2, SIDE, SIDE, SIDE);
+  const light = [-.35, .85, -.4], ll = Math.hypot(...light);
+  const items = faces.map(f => {
+    const [a, b, , d] = f.v, e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], nl = Math.hypot(...n) || 1;
+    const lum = .42 + .62 * Math.abs((n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / nl / ll);
+    const pts = f.v.map(p => proj(...p));
+    return { depth: pts.reduce((s, p) => s + p[2], 0) / 4, draw: () => {
+      c.fillStyle = rgb(f.col, lum); c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.fill();
+      if (f.tag === 'top') { // 옻칠 광택
+        const g = c.createLinearGradient(pts[0][0], pts[0][1], pts[2][0], pts[2][1]);
+        g.addColorStop(0, 'rgba(255,230,200,.22)'); g.addColorStop(.45, 'rgba(255,230,200,0)'); g.addColorStop(1, 'rgba(255,240,220,.1)');
+        c.fillStyle = g; c.fill();
+      } else if (f.tag === 'bottom') { // 상 밑판 나뭇결
+        c.save(); c.clip(); c.strokeStyle = 'rgba(110,70,40,.35)'; c.lineWidth = 1;
+        for (let i = 1; i < 9; i++) { const a = pts[0], b = pts[1], d2 = pts[3], t = i / 9; c.beginPath(); c.moveTo(a[0] + (d2[0] - a[0]) * t, a[1] + (d2[1] - a[1]) * t); c.lineTo(b[0] + (pts[2][0] - b[0]) * t, b[1] + (pts[2][1] - b[1]) * t); c.stroke(); }
+        c.restore();
+      }
+      c.strokeStyle = 'rgba(40,10,5,.35)'; c.lineWidth = .8; c.stroke();
+    } };
   });
+  const topDepth = items[0].depth;                     // 상판 윗면(상에 놓인 음식은 이 면 바로 위에 그린다)
+  // 음식: 상이 충분히 기울면 상에서 떨어져 나와 느린 물리로 날아간다
+  const release = u > .14;
+  if (!F.parts3) {
+    F.parts3 = [];
+    FEAST.forEach(f => {
+      const base = { kind: f.kind, lx: f.x * W, lz: f.z * D, r: f.r * W, food: f.food, soup: f.soup };
+      F.parts3.push(base);
+      if (f.kind === 'jeonplate') for (let i = 0; i < 6; i++) F.parts3.push({ kind: 'jeon', lx: f.x * W + (Math.random() - .5) * W * .08, lz: f.z * D + (Math.random() - .5) * D * .2, r: W * .032, ly: i * T * .4 });
+      if (f.soup) for (let i = 0; i < 14; i++) F.parts3.push({ kind: 'drop', lx: f.x * W, lz: f.z * D, r: W * (.006 + Math.random() * .008), food: f.food });
+      if (f.kind === 'bowl' && !f.soup && f.food[0] > 230) for (let i = 0; i < 16; i++) F.parts3.push({ kind: 'grain', lx: f.x * W, lz: f.z * D, r: W * .004 });
+    });
+    for (let i = 0; i < 8; i++) F.parts3.push({ kind: 'songpyeon', lx: (Math.random() - .5) * W * .5, lz: (Math.random() - .2) * D * .5, r: W * .014, food: pick([[230, 240, 220], [245, 200, 215], [190, 220, 160]]) });
+  }
+  const g = W * 2.4;
+  F.parts3.forEach((p, i) => {
+    if (!p.free) {
+      const [x, y, z] = xf(p.lx, L + T + (p.ly || 0) + p.r * .3, p.lz);
+      p.x = x; p.y = y; p.z = z;
+      if (release && (p.kind !== 'jeonplate' || u > .2)) {
+        p.free = true; p.trail = [];
+        const spread = p.kind === 'drop' || p.kind === 'grain' ? 1.6 : 1;
+        // 큰상 주변 화면 안에 흩어져 떨어지도록 옆·앞쪽으로도 퍼뜨린다
+        p.vx = (p.lx / W) * W * 1.1 + (Math.random() - .5) * W * .6 * spread;
+        p.vy = W * (.75 + Math.random() * .55) * (p.kind === 'drop' ? 1.15 : 1);
+        p.vz = W * (Math.random() - .65) * .45 * spread;
+        p.spin = (Math.random() - .5) * 14; p.rot = Math.random() * 6; p.flipA = 0; p.flipV = (2 + Math.random() * 5) * (Math.random() < .5 ? -1 : 1);
+      }
+    } else {
+      const sd = dt * SLOWMO;
+      p.vy -= g * sd; p.x += p.vx * sd; p.y += p.vy * sd; p.z += p.vz * sd; p.rot += p.spin * sd; p.flipA += p.flipV * sd;
+      if (p.y < p.r * .3) { p.y = p.r * .3; if (Math.abs(p.vy) > W * .2) { p.vy *= -.22; p.vx *= .5; p.vz *= .5; p.flipV *= .4; } else { p.vy = 0; p.vx *= .8; p.vz *= .8; p.flipV = 0; } }
+      p.trail.unshift([p.x, p.y, p.z]); if (p.trail.length > 6) p.trail.pop();
+    }
+    shadow(p.x, p.z, p.r * (1 + p.y / W), .25 * clamp(1 - p.y / (W * .9), 0, 1));
+    const pr = proj(p.x, p.y, p.z);
+    items.push({ depth: p.free ? pr[2] : topDepth - .01 - (D - p.lz) * 1e-4, draw: () => drawFood(c, p, pr, proj, i) });
+  });
+  items.sort((a, b) => b.depth - a.depth).forEach(it => it.draw());
+  // 땅에 닿는 순간
+  if (u > .97 && !F.crashed) { F.crashed = true; F.shakeT = el; sfx('flip'); }
+  drawCinema(c, w, h, el, time, cx, cy);
 }
-// 애니메이션풍 집중선·청색 톤·레터박스
-function drawFlipFx(c, P, cx, cy, fp, time) {
-  const R = Math.max(LW, LH);
+function drawFood(c, p, pr, proj, i) {
+  if (p.rot == null) { p.rot = 0; p.flipA = 0; }
+  const k = pr[3], r = p.r * k, squash = p.free ? .25 + .75 * Math.abs(Math.cos(p.flipA)) : .42;
+  // 잔상(모션 블러)
+  if (p.free && p.trail && p.y > p.r) p.trail.forEach((q, j) => { if (!j) return; const s = proj(...q); c.fillStyle = `rgba(255,245,230,${.1 - j * .014})`; c.beginPath(); c.ellipse(s[0], s[1], r, r * squash, p.rot, 0, Math.PI * 2); c.fill(); });
+  const ell = (rx, ry, fill) => { c.fillStyle = fill; c.beginPath(); c.ellipse(pr[0], pr[1], Math.max(.5, rx), Math.max(.5, ry), p.rot, 0, Math.PI * 2); c.fill(); };
+  const grad = (col, rr) => { const gg = c.createRadialGradient(pr[0] - rr * .3, pr[1] - rr * .3, rr * .1, pr[0], pr[1], rr); gg.addColorStop(0, rgb(col, 1.15)); gg.addColorStop(1, rgb(col, .75)); return gg; };
+  switch (p.kind) {
+    case 'jeonplate': case 'plate':
+      ell(r, r * squash, grad([245, 243, 236], r)); ell(r * .96, r * squash * .96, 'rgba(160,150,140,.25)'); ell(r * .78, r * squash * .78, grad([250, 249, 244], r));
+      if (p.food) ell(r * .55, r * squash * .55, grad(p.food, r * .6));
+      break;
+    case 'bowl': case 'cup':
+      ell(r, r * squash, grad(p.kind === 'cup' ? [200, 190, 175] : [240, 236, 228], r));
+      ell(r * .8, r * squash * .8, p.food ? grad(p.food, r * .8) : 'rgba(120,80,40,.6)');
+      break;
+    case 'jeon': {
+      ell(r, r * squash, grad([226, 168, 70], r));
+      c.fillStyle = 'rgba(120,70,20,.35)'; c.beginPath(); c.ellipse(pr[0] + r * .2, pr[1], r * .5, r * squash * .4, p.rot, 0, Math.PI * 2); c.fill();
+      c.fillStyle = 'rgba(70,130,50,.9)'; for (let j = 0; j < 3; j++) { c.beginPath(); c.ellipse(pr[0] + Math.cos(i + j * 2) * r * .5, pr[1] + Math.sin(i + j * 2) * r * squash * .5, r * .16, r * .06, p.rot + j, 0, Math.PI * 2); c.fill(); }
+      break;
+    }
+    case 'drop': ell(r, r * (.7 + .3 * Math.sin(p.flipA)), `rgba(${p.food[0]},${p.food[1]},${p.food[2]},.75)`); ell(r * .35, r * .3, 'rgba(255,255,255,.5)'); break;
+    case 'grain': ell(r * 1.6, r * .7, '#f7f4ea'); break;
+    case 'songpyeon': ell(r * 1.3, r * .85, grad(p.food, r * 1.3)); break;
+  }
+}
+// 영화 같은 화면: 색보정·빛줄기·먼지·필름 그레인·비네팅·레터박스
+function drawCinema(c, w, h, el, time, cx, cy) {
+  const inA = clamp(el / 1.2, 0, 1);
   c.save();
-  c.globalAlpha = .5 * Math.min(1, fp * 6) * (1 - Math.max(0, fp - .85) / .15);
-  c.fillStyle = '#1c120c';
-  // 만화식 집중선: 바깥으로 갈수록 두꺼워지는 쐐기
-  for (let i = 0; i < 44; i++) {
-    const a = i / 44 * Math.PI * 2 + hash(i, 7) * .12, flick = (Math.sin(time * 16 + i * 3) + 1) / 2;
-    const r1 = R * (.38 + .1 * flick), r2 = R, wd = .006 + hash(i, 3) * .012;
-    c.beginPath();
-    c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-    c.lineTo(cx + Math.cos(a - wd) * r2, cy + Math.sin(a - wd) * r2);
-    c.lineTo(cx + Math.cos(a + wd) * r2, cy + Math.sin(a + wd) * r2);
-    c.fill();
+  // 따뜻하고 빛바랜 색감(아련한 회상 톤)
+  c.globalAlpha = .5 * inA; c.globalCompositeOperation = 'soft-light'; c.fillStyle = '#b07a4a'; c.fillRect(0, 0, w, h);
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = inA;
+  const beam = c.createLinearGradient(w * .15, 0, w * .55, h);
+  beam.addColorStop(0, 'rgba(255,236,200,.16)'); beam.addColorStop(.5, 'rgba(255,236,200,.05)'); beam.addColorStop(1, 'rgba(255,236,200,0)');
+  c.fillStyle = beam; c.beginPath(); c.moveTo(w * .1, 0); c.lineTo(w * .42, 0); c.lineTo(w * .72, h); c.lineTo(w * .3, h); c.closePath(); c.fill();
+  for (let i = 0; i < 46; i++) { // 빛 속을 떠다니는 먼지
+    const x = (hash(i, 1) * w + Math.sin(time * .2 + i) * 20 + time * 4) % w, y = (hash(i, 2) * h + time * (3 + hash(i, 4) * 6)) % h;
+    c.fillStyle = `rgba(255,240,210,${.12 + .2 * hash(i, 5)})`; c.beginPath(); c.arc(x, y, .6 + hash(i, 6) * 1.6, 0, Math.PI * 2); c.fill();
   }
+  const vg = c.createRadialGradient(cx, cy, Math.min(w, h) * .25, w / 2, h / 2, Math.max(w, h) * .75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.62)');
+  c.fillStyle = vg; c.fillRect(0, 0, w, h);
+  if (!grainCv) { grainCv = document.createElement('canvas'); grainCv.width = grainCv.height = 128; }
+  if (time - grainT > .06) {
+    grainT = time;
+    const gc = grainCv.getContext('2d'), id = gc.createImageData(128, 128);
+    for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+    gc.putImageData(id, 0, 0);
+  }
+  c.globalAlpha = .07 * inA; c.globalCompositeOperation = 'overlay';
+  c.fillStyle = c.createPattern(grainCv, 'repeat'); c.fillRect(0, 0, w, h);
   c.restore();
-  c.fillStyle = `rgba(40,60,130,${.18 * Math.min(1, fp * 4)})`; c.fillRect(0, 0, LW, LH);
-  if (fp > .02 && fp < .3) { c.fillStyle = `rgba(255,255,255,${.6 * (1 - (fp - .02) / .28)})`; c.fillRect(0, 0, LW, LH); }
-  if (fp > .5 && fp < .9) {
-    c.save(); c.translate(cx, cy - 40); c.rotate(-.12); const s = 1 + Math.sin((fp - .5) * 20) * .05; c.scale(s, s);
-    c.font = 'bold 18px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#2a1a12'; c.strokeText('와장창!!', 0, 0); c.fillStyle = '#ffd166'; c.fillText('와장창!!', 0, 0);
-    c.restore();
-  }
-  const bar = Math.round(LH * .1 * Math.min(1, fp * 5));
-  P(0, 0, LW, bar, '#000'); P(0, LH - bar, LW, bar, '#000');
+  const bar = Math.round(h * .12 * smooth(clamp(el / 1.4, 0, 1)));
+  c.fillStyle = '#000'; c.fillRect(0, 0, w, bar); c.fillRect(0, h - bar, w, bar);
 }
 function buildQuestions() {
   const cat = category();
@@ -1781,7 +1973,7 @@ async function askQuestion(q) {
       { tag: '🔀 회피 · 화제 돌리기', label: q.deflect || pick(LINES.deflect), value: 'deflect' },
       { tag: '🚧 선 긋기', label: pick(LINES.boundary), value: 'boundary' },
       { tag: '🔁 되묻기', label: q.askback || pick(LINES.askback), value: 'askback' },
-      { tag: `🥞 부침개 먹기 (+1kg · 지금 +${state.st.wt}kg)`, label: pick(LINES.jeon), value: 'jeon' },
+      { tag: '🥞 부침개 먹기', label: pick(LINES.jeon), value: 'jeon' },
       state.restUsed < REST_LIMIT
         ? { tag: `🌿 잠깐 쉬기 (남은 ${REST_LIMIT - state.restUsed}번)`, label: LINES.rest, value: 'rest' }
         : { tag: '🌿 잠깐 쉬기 (다 썼어요)', label: '…또 일어나기엔 눈치가 보인다. 꾹 참고 듣는다.', value: 'endure' },
@@ -1900,7 +2092,7 @@ async function eatJeon() {
 }
 
 /* 상 엎기: 두 번 눌러야 엎는다(실수 방지). 슬로모션 연출 뒤 평판 0, 밥상 엔딩 */
-const FLIP_DUR = 5.2;
+const FLIP_DUR = 10;                                   // 슬로모션 연출 길이(초)
 function flipPress() {
   if (!state || state.scene !== 'house' || state.ended || state.flip) return;
   const b = $('#btnFlip');
@@ -1922,20 +2114,12 @@ async function flipTable() {
   if (defense.active) { defense.active = false; defense.press = null; $('#defense').hidden = true; }
   clearInterval(breathTimer); $('#ovBreath').hidden = true;
   toggleSettings(false);
-  // 큰상 위 음식이 사방으로 날아간다(논리 좌표 기준 속도)
-  const tb = seats.table, cx = tb.x + tb.w / 2, cy = tb.y + tb.h / 2;
-  const cols = ['#f0c75a', '#e2b04a', '#f5f0e5', '#a7d08c', '#f4b6c2', '#d7282f', '#8b5a2b', '#ffffff', '#e9c46a'];
-  const parts = [];
-  for (let i = 0; i < 26; i++) {
-    const jeon = i < Math.max(4, PIG_KG - s.st.wt);
-    parts.push({ x: cx + (Math.random() - .5) * tb.w * .8, y: cy + (Math.random() - .5) * tb.h * .6, vx: (Math.random() - .5) * 140, vy: -60 - Math.random() * 90,
-      r: jeon ? 3 : 2 + Math.random() * 2, col: jeon ? (i % 2 ? '#f0c75a' : '#e2b04a') : pick(cols), spin: 2 + Math.random() * 6, jeon });
-  }
-  s.flip = { t0: performance.now() / 1000, parts };
+  // 큰상과 음식의 움직임은 drawFlipReal이 매 프레임 계산한다(상이 바닥에 닿을 때 와장창 소리)
+  s.flip = { t0: performance.now() / 1000 };
   s.speaker = null;
   s.st.rep = 0; s.st.stress = 0;
   updateHUD();
-  sfx('flip');
+  sfx('whoosh');
   setTrack('ballad');
   $('#flipFx').hidden = false;
   await wait(FLIP_DUR * 1000);
@@ -2106,7 +2290,7 @@ $('#btnSetupBack').addEventListener('click', () => { if (stepIdx === 0) { show('
 $('#btnMute').addEventListener('click', () => setMuted(!muted));
 $('#btnSettings').addEventListener('click', () => toggleSettings(true));
 $('#btnSettingsClose').addEventListener('click', () => toggleSettings(false));
-$('#btnToTitle').addEventListener('click', () => { toggleSettings(false); closeDialog(); $('#btnFlip').hidden = true; if (state) { state.ended = true; state.scene = 'title'; } setTrack('main'); show('scrTitle'); });
+$('#btnToTitle').addEventListener('click', () => { toggleSettings(false); closeDialog(); $('#btnFlip').hidden = true; hideFlipLayer(); $('#flipFx').hidden = true; if (state) { state.ended = true; state.scene = 'title'; } setTrack('main'); show('scrTitle'); });
 $('#btnBgm').addEventListener('click', () => setBgm(!bgmOn));
 $('#btnBgmHud').addEventListener('click', () => setBgm(!bgmOn));
 $('#btnFlip').addEventListener('click', flipPress);

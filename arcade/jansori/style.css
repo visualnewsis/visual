@@ -256,3 +256,10 @@ footer a{color:inherit;text-decoration:none}
 .comments{margin:26px auto 0;max-width:760px;text-align:left}
 .comments .sub-h{text-align:center}
 #lv-container{min-height:60px}
+/* 상 엎기 실사풍 레이어: 뒤 픽셀 장면은 흐리게(피사계 심도), 위에 고해상도 큰상 */
+.flip-layer{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+#cv{transition:filter 1.4s ease}
+.flipping{background:#2a2019}
+.flipping #cv{filter:blur(2.5px) saturate(.75) brightness(.86) sepia(.15)}
+.flipfx{bottom:3%}
+.flipfx p{font-family:"Noto Serif KR",serif;font-weight:500;font-size:clamp(14px,2.4vw,19px);letter-spacing:.32em;color:rgba(255,248,235,.92);text-shadow:0 1px 6px rgba(0,0,0,.6);animation:fadein 2.4s ease}
