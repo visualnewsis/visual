@@ -855,15 +855,18 @@ function showEnding(key) {
   loadComments();
   $('#btnRetry').focus({ preventScroll: true });
 }
-/* 라이브리 댓글: 뉴시스 기사와 같은 설치 코드로 엔딩 화면에서만 불러온다 */
+/* 라이브리 댓글: 뉴시스 기사와 같은 설치 코드로 엔딩 화면에서만 불러온다.
+ * 사이트 보안 정책(CSP) 등으로 스크립트가 막히면 빈 칸이 보이지 않도록 댓글 영역은 숨긴 채 둔다 */
 let commentsLoaded = false;
 function loadComments() {
   if (commentsLoaded) return;
   commentsLoaded = true;
   window.livereOptions = { refer: 'visual.newsis.com/arcade/jansori/', site: 'https://visual.newsis.com/arcade/jansori/' };
-  const add = src => { const j = document.createElement('script'); j.src = src; j.async = true; document.body.appendChild(j); };
+  const add = (src, onload) => { const j = document.createElement('script'); j.src = src; j.async = true; if (onload) j.onload = onload; document.body.appendChild(j); };
   add('https://101.livere.co.kr/B/passport/livere8_passport.js');
-  if (typeof window.LivereTower !== 'function') add('https://cdn-city.livere.com/js/embed.dist.js');
+  const reveal = () => { $('#comments').hidden = false; };
+  if (typeof window.LivereTower !== 'function') add('https://cdn-city.livere.com/js/embed.dist.js', reveal);
+  else reveal();
 }
 
 /* ================= 대화창 ================= */
