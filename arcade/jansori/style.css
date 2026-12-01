@@ -76,7 +76,7 @@ kbd{font:800 11px var(--body);padding:1px 6px;border:1px solid var(--line);borde
 
 /* ---------- 게임 화면 ---------- */
 .game-screen{padding:14px 0 0}
-.hud{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) auto;grid-template-areas:"goal gauges tools" "stats stats ending";gap:8px 14px;align-items:center;background:var(--ink);color:var(--paper);border-radius:14px 14px 0 0;padding:10px 14px}
+.hud{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) auto;grid-template-areas:"goal gauges tools" "stats stats stats";gap:8px 14px;align-items:center;background:var(--ink);color:var(--paper);border-radius:14px 14px 0 0;padding:10px 14px}
 .hud-goal{grid-area:goal;display:flex;flex-direction:column;min-width:0}
 .hud-goal small{font-size:10px;color:var(--gold);font-weight:900;letter-spacing:.1em}
 .hud-goal b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -86,14 +86,14 @@ kbd{font:800 11px var(--body);padding:1px 6px;border:1px solid var(--line);borde
 .g-bar{height:10px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;border:1px solid rgba(255,255,255,.35)}
 .g-bar i{display:block;height:100%;width:0;transition:width .35s}
 .g-stress .g-bar i{background:repeating-linear-gradient(45deg,var(--stress) 0 6px,#e8692a 6px 12px)}
-.g-cheer .g-bar i{background:var(--cheer)}
+.g-hp .g-bar i{background:var(--hp)}.g-rep .g-bar i{background:var(--rep)}
 .gauge.hot{color:#ffb4a0}.gauge.hot b::after{content:" ⚠"}
 .hud-stats{grid-area:stats;display:flex;gap:12px;flex-wrap:wrap;font-size:12px;font-weight:700}
 .hud-stats span.danger{color:#ffb4a0}
 .hud-stats span.danger::after{content:" ⚠ 위험"}
 .hud-tools{grid-area:tools;display:flex;gap:6px;justify-self:end}
 .icon-btn{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);font-size:18px}
-.hud-ending{grid-area:ending;margin:0;font-size:11px;color:var(--gold);font-weight:800;text-align:right}
+
 
 .stage{position:relative;width:100%;height:min(66vh,620px);min-height:380px;background:#1c120c;overflow:hidden;border-radius:0 0 14px 14px;touch-action:none;user-select:none;-webkit-user-select:none}
 #cv{display:block;width:100%;height:100%;image-rendering:pixelated}
@@ -175,8 +175,8 @@ kbd{font:800 11px var(--body);padding:1px 6px;border:1px solid var(--line);borde
 .touch-r{position:absolute;right:16px;bottom:16px;display:flex;gap:10px;align-items:flex-end}
 .t-btn{width:72px;height:72px;border-radius:50%;border:3px solid var(--ink);font-weight:900;font-size:15px;background:#fff;box-shadow:0 4px 0 var(--ink);touch-action:manipulation}
 .t-act{background:var(--persimmon);color:#fff;width:84px;height:84px}
-.t-run{font-size:13px}
-.t-run.on{background:var(--gold)}
+
+
 .is-touch .touch{display:block}
 .touch.off{display:none!important}
 
@@ -208,10 +208,10 @@ footer a{color:inherit;text-decoration:none}
 
 @media (max-width:760px){
   .howto{grid-template-columns:1fr}
-  .hud{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"goal tools" "gauges gauges" "stats stats" "ending ending";padding:8px 10px;gap:6px}
-  .hud-ending{text-align:left}
+  .hud{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"goal tools" "gauges gauges" "stats stats";padding:8px 10px;gap:6px}
+
   .gauge{grid-template-columns:70px 1fr 30px}
-  .stage{height:calc(100svh - 230px);min-height:360px;max-height:640px}
+  .stage{height:calc(100svh - 270px);min-height:360px;max-height:640px}
   .dlg-text{font-size:15px}
   .dlg-choices{grid-template-columns:1fr 1fr}
   .choice{padding:6px 7px;font-size:12.5px}
@@ -239,3 +239,20 @@ footer a{color:inherit;text-decoration:none}
 .notice.out{opacity:0}
 @media (max-width:760px){.notice{font-size:12px;padding:5px 8px}}
 .notice.stress{border-left-color:var(--stress)}
+/* 타이틀 배경음악 버튼 */
+.title-actions{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
+.bgm-btn{font-size:14px;padding:10px 16px}
+.bgm-btn[aria-pressed="false"]{opacity:.7}
+.icon-btn.off{opacity:.5}
+/* 상 엎기 버튼: 큰상 오른쪽 아래 모서리에 붙는다 */
+.flip-btn{position:absolute;left:0;top:0;z-index:6;transform:translate(-100%,-50%);border:2px solid var(--ink);border-radius:99px;background:#fff;color:var(--ink);font-size:12px;font-weight:900;padding:5px 11px;box-shadow:0 3px 0 var(--ink);white-space:nowrap}
+.flip-btn:hover{background:#ffe1dc}
+.flip-btn.armed{background:#e0464f;color:#fff;animation:shake .35s infinite}
+.flip-btn:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+@keyframes shake{25%{transform:translate(-100%,-50%) rotate(-3deg)}75%{transform:translate(-100%,-50%) rotate(3deg)}}
+.flipfx{position:absolute;left:0;right:0;bottom:4%;z-index:9;text-align:center;pointer-events:none}
+.flipfx p{margin:0;display:inline-block;color:#fff;font-family:var(--display);font-size:clamp(16px,3vw,24px);letter-spacing:.2em;text-shadow:0 2px 0 #000;animation:fadein 1.2s ease}
+/* 엔딩 댓글(라이브리) */
+.comments{margin:26px auto 0;max-width:760px;text-align:left}
+.comments .sub-h{text-align:center}
+#lv-container{min-height:60px}

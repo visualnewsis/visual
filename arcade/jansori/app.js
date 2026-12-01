@@ -12,12 +12,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ================= 조정 가능한 설정 ================= */
 // 엔딩 판정 순서. 앞에 있을수록 우선한다. 특별 엔딩 순서를 바꾸려면 이 배열만 고치면 된다.
-const ENDING_PRIORITY = ['hwabyeong', 'rude', 'full', 'together', 'jeonking', 'peace'];
-const DANGER = { hp: 30, rep: 20, wt: 70 };          // 위험 안내 기준
-const SPECIAL = { togetherHelp: 1, togetherSupport: 3, jeonKingEat: 2, jeonKingShare: 2 };
+const ENDING_PRIORITY = ['hwabyeong', 'rude', 'full', 'together', 'peace'];
+const PIG_KG = 10;                                     // 부침개 1장 = 1kg, 10kg 찌면 돼지 엔딩
+const DANGER = { hp: 30, rep: 20, wt: 7 };           // 위험 안내 기준(몸무게는 kg)
+const SPECIAL = { togetherHelp: 1, togetherSupport: 3 };
 const QUESTION_COUNT = 7;
 const REST_LIMIT = 2;                                  // 큰상에서 "잠깐 쉬기"를 쓸 수 있는 횟수
-const JEON_PLATE = 10, JEON_GAIN = 10;                 // 부침개 10장 = 몸무게 증가량 최대
+// 배우자 성향: 고구마(속 터지게 상대편을 든다) / 보통(대부분 가만히 있다) / 사이다(속 시원하게 내 편을 든다)
+const SPOUSE_CHANCE = { goguma: .75, normal: .2, cider: .7 };
 const START = { hp: 100, rep: 60, wt: 0, stress: 0, cheer: 0 };
 
 const SOURCES = [
@@ -60,7 +62,7 @@ const NPC = {
   aunt: { name: '고모', role: '큰상', look: LOOKS.aunt },
   uncle: { name: '작은아버지', role: '큰상', look: LOOKS.uncle },
   cousin: { name: '다온', role: '사촌 · 믿을 만한 친척', look: LOOKS.cousin },
-  spouse: { name: '하늘', role: '배우자', look: LOOKS.spouse },
+  spouse: { name: '우정', role: '배우자', look: LOOKS.spouse },
 };
 
 /* ================= 대사: 장면 1 마을 ================= */
@@ -172,7 +174,9 @@ const Q = {
   ],
   general: [
     { who: 'aunt', text: '얼굴이 좀 상했다? 살이 빠졌나? 아니, 쪘나?', soft: '요즘 많이 바빴지? 얼굴 보니 반갑다.', deflect: '고모, 이 송편 모양 고모가 빚으신 거죠? 예술이에요!' },
-    { who: 'bigdad', text: '요즘 돈은 좀 모으고 있냐? 재테크는 하고?', soft: '요즘 사는 건 괜찮니?' },
+    { who: 'bigdad', adult: true, text: '요즘 돈은 좀 모으고 있냐? 재테크는 하고?', soft: '요즘 사는 건 괜찮니?' },
+    // 10대 학생에게는 재테크 대신 이 질문을 묻는다
+    { who: 'bigdad', minorOnly: true, text: '방학 때는 뭐 하냐? 놀기만 하면 금방 뒤처진다.', soft: '방학 계획은 좀 세웠니?' },
     { who: 'bigmom', text: '올해도 일 다 끝나고 오는구나. 다음엔 일찍 와서 좀 거들어라.', soft: '먼 길 오느라 고생했다.' },
     { who: 'uncle', text: '다온이 좀 봐라. 얼마나 야무지냐. 너도 보고 좀 배워.', soft: '다온이랑은 자주 연락하니?' },
   ],
@@ -194,17 +198,28 @@ const LINES = {
   jab: ['아니 내가 뭐 틀린 말 했나? 다 너 잘되라고 하는 소리지.', '요즘 애들은 어른 말을 잔소리로만 들어요, 아주.', '(혼잣말처럼) 우리 땐 그런 건 상상도 못 했는데….', '말이 나와서 말인데, 그러니까 내 말은 말이다….', '서운하다, 서운해. 걱정해 주는 사람한테.', '그래도 명절에 이런 얘기 아니면 언제 하니?'],
   r_snap: ['…뭐, 뭐라고? (큰상 위에 정적이 흐른다)', '아니, 얘가 오늘 왜 이래? (모두 젓가락을 멈춘다)', '(고모가 들고 있던 송편이 데구루루 굴러간다)'],
   r_rest: ['어, 그래. 천천히 다녀와라. (얘기하다 말고 가네…)', '그래, 바람 좀 쐬고 와. 다녀와서 마저 하자.'],
-  ally_spouse: ['(하늘이 당신을 한번 보고) 그 이야기는 저희 둘이 함께 정할 일이라서요. 대신 저희 지난달 여행 사진 보실래요?', '(하늘이 당신 손을 잡는다) 저희는 지금 충분히 잘 지내고 있어요. 걱정은 감사히 받을게요.', '(하늘) 그 얘기는 저희가 이미 같이 정했어요. 오늘은 맛있게 먹고 싶어요.'],
+  ally_spouse: ['(우정이 당신을 한번 보고) 그 이야기는 저희 둘이 함께 정할 일이라서요. 대신 저희 지난달 여행 사진 보실래요?', '(우정이 당신 손을 잡는다) 저희는 지금 충분히 잘 지내고 있어요. 걱정은 감사히 받을게요.', '(우정) 그 얘기는 저희가 이미 같이 정했어요. 오늘은 맛있게 먹고 싶어요.'],
   ally_cousin: ['(다온이 끼어든다) 에이~ 그런 건 본인이 제일 잘 알죠! 대신 제 얘기 들어 보실래요? 저 요즘 수영 배워요!', '(다온) 큰상에서 그런 얘기하면 소화 안 돼요~ 이 전이나 드세요!', '(다온) 저도 그 질문 받으면 진짜 싫던데요? 우리 다른 얘기해요.'],
   r_ally: ['하하, 그래 그래. (웃는데 눈은 안 웃는다) 둘이 아주 한편이네.', '아이고, 알았다 알았다. 나만 나쁜 사람이지 뭐.', '그래, 내가 괜한 소리 했나 보다. 다들 나만 보고 그래.'],
+  // 대답 대신 부침개를 먹을 때 친척 반응. 잔소리는 끝나지 않는다
+  jeon: ['(대답 대신 부침개를 한 입 크게 문다)', '(말없이 부침개를 하나 더 집는다)', '(우물우물… 입이 꽉 차서 대답을 못 한다)', '(부침개를 간장에 콕 찍어 입에 넣는다)'],
+  r_jeon: ['(빤히 보며) 그래, 먹어라 먹어. 근데 내 말은 듣고 있니?', '입에 넣느라 대답도 못 하는구나. 천천히 먹어, 체할라. 그래서?', '(접시를 밀어 주며) 많이 먹어라. 그래서 아까 그 얘기 말이다…', '살 좀 붙겠다~ 근데 대답은 언제 하니?', '부침개는 도망 안 간다. 내 질문도 안 가고.'],
+  // 고구마 배우자: 내 대답을 뒤집고 친척 편을 든다
+  sp_goguma: ['(우정) 에이~ 말씀이 맞지 뭐. 얘가 원래 고집이 좀 세요. 호호.', '(우정) 저도 맨날 그 얘기 하는데 들은 척도 안 해요. 어르신이 좀 따끔하게 말씀해 주세요.', '(우정) 아유, 얘가 말을 저렇게 해도 속은 안 그래요~ 내년엔 꼭 좋은 소식 들려드릴게요!', '(우정) 너는 왜 어른들 말씀을 그렇게 받아? 걱정돼서 그러시는 거잖아.', '(우정) 사실 저희도 그 문제로 요즘 좀 싸워요~ (당신만 빼고 모두 웃는다)'],
+  r_goguma: ['봐라, 우정이도 그러잖니. 역시 배우자가 사람 보는 눈이 있어.', '그렇지? 우정이는 말이 통하네. 너도 좀 보고 배워라.', '아이고, 우정이밖에 없다. 네가 복 받은 줄 알아.'],
+  // 보통 배우자: 대부분 가만히 있다
+  sp_normal: ['(우정은 조용히 식혜만 마신다)', '(우정이 슬쩍 시선을 피하며 나물을 집는다)', '(우정) …아, 이 잡채 맛있네요.'],
+  // 사이다 배우자: 속 시원하게 내 편을 든다
+  sp_cider: ['(우정이 젓가락을 탁 내려놓는다) 그 얘긴 저희 둘이 알아서 할게요. 명절에 그런 말씀은 서로 속상하잖아요.', '(우정) 저희 지금 충분히 잘 지내고 있어요. 걱정은 감사히 받을게요. 대신 저희 여행 사진 보실래요?', '(우정) 그런 질문은 이제 그만하셔도 돼요. 저는 이 사람 선택 다 믿어요.', '(우정) 어르신 때랑 지금은 많이 달라요~ 저희 속도대로 갈게요. 자, 부침개 드세요!'],
 };
 
 /* ================= 상태 ================= */
-const setup = { gender: null, genderText: '', marital: null, status: null, mix: null, soft: false, skipFamily: false };
+const setup = { gender: null, marital: null, spouse: null, status: null, mix: null, soft: false, skipFamily: false };
 const opts = { caption: true, defense: true };
 let state = null;
 let muted = false;
-try { muted = localStorage.getItem('jansori-muted') === '1'; } catch (e) { /* 저장소 차단 시 기본값 */ }
+let bgmOn = true;
+try { muted = localStorage.getItem('jansori-muted') === '1'; bgmOn = localStorage.getItem('jansori-bgm') !== '0'; } catch (e) { /* 저장소 차단 시 기본값 */ }
 
 function category() {
   if (setup.marital === 'single') return setup.status || 'worker';
@@ -333,23 +348,33 @@ const SFX = {
 const CAP = {
   select: '띠링', eat: '냠냠 · 부침개 먹는 소리', warn: '삐삐 · 경고음', door: '끼이익 · 대문 여는 소리', good: '짠! · 성공 효과음',
   bad: '뿌우 · 아쉬운 효과음', water: '꿀꺽 · 물 마시는 소리', breath: '후우 · 숨 고르는 소리', dish: '달그락 · 그릇 소리',
+  flip: '와장창 · 큰상 엎어지는 소리',
 };
 let capTimer = 0;
+let audioUnlocked = false;
+function audio() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended' && !document.hidden) actx.resume();
+    return actx;
+  } catch (e) { return null; }
+}
 function sfx(kind) {
   if (opts.caption && CAP[kind]) {
     const el = $('#caption');
     el.textContent = '🔈 ' + CAP[kind]; el.hidden = false;
     clearTimeout(capTimer); capTimer = setTimeout(() => { el.hidden = true; }, 1600);
   }
-  if (muted) return;
+  if (muted || !audioUnlocked) return;
+  const c = audio(); if (!c) return;
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    let t = actx.currentTime;
+    let t = c.currentTime;
+    if (kind === 'flip') { crash(t); return; }
     SFX[kind].forEach(([f, d]) => {
-      const o = actx.createOscillator(), g = actx.createGain();
+      const o = c.createOscillator(), g = c.createGain();
       o.type = kind === 'breath' ? 'sine' : 'square'; o.frequency.value = f;
       g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
-      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + .02); t += d;
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d + .02); t += d;
     });
   } catch (e) { /* 오디오 미지원 */ }
 }
@@ -360,19 +385,161 @@ function setMuted(v) {
   b.setAttribute('aria-pressed', String(v));
   b.setAttribute('aria-label', v ? '소리 켜기' : '소리 끄기');
   try { localStorage.setItem('jansori-muted', v ? '1' : '0'); } catch (e) { /* 무시 */ }
+  syncMusic();
 }
+function setBgm(v) {
+  bgmOn = v;
+  const t = $('#btnBgm'), h = $('#btnBgmHud');
+  t.textContent = v ? '🎵 배경음악 끄기' : '🎵 배경음악 켜기';
+  t.setAttribute('aria-pressed', String(v));
+  h.textContent = v ? '🎵' : '🎶';
+  h.classList.toggle('off', !v);
+  h.setAttribute('aria-pressed', String(v));
+  h.setAttribute('aria-label', v ? '배경음악 끄기' : '배경음악 켜기');
+  try { localStorage.setItem('jansori-bgm', v ? '1' : '0'); } catch (e) { /* 무시 */ }
+  syncMusic();
+}
+
+/* 배경음악: 저작권 걱정 없도록 이 게임을 위해 새로 만든 곡을 Web Audio로 직접 연주한다(음원 파일 없음)
+ * main  = 경쾌한 명절 마을 테마(F장조, 132BPM)
+ * ballad = 밥상 엔딩용 90년대 발라드풍 테마(C장조, 68BPM, 캐논 진행) */
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+const music = { want: 'main', track: null, gain: null, wet: null, timer: 0, next: 0, step: 0 };
+let noiseBuf = null;
+function voice(t, note, dur, type, vol, o = {}) {
+  const c = actx, osc = c.createOscillator(), g = c.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(midi(note), t);
+  if (o.vib) {
+    const l = c.createOscillator(), lg = c.createGain();
+    l.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(o.vib, t + Math.min(dur, .5));
+    l.connect(lg); lg.connect(osc.frequency); l.start(t); l.stop(t + dur + .1);
+  }
+  const a = o.a || .006, r = Math.min(o.r || .04, dur * .6);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + a);
+  g.gain.setValueAtTime(vol, Math.max(t + a, t + dur - r)); g.gain.linearRampToValueAtTime(.0001, t + dur);
+  osc.connect(g); g.connect(o.wet && music.wet ? music.wet : music.gain);
+  osc.start(t); osc.stop(t + dur + .05);
+}
+function noise(t, dur, vol, hp, dest) {
+  const c = actx;
+  if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = hp;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  s.connect(f); f.connect(g); g.connect(dest || music.gain); s.start(t); s.stop(t + dur + .02);
+}
+function kick(t, vol) {
+  const c = actx, o = c.createOscillator(), g = c.createGain();
+  o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .16);
+  o.connect(g); g.connect(music.gain); o.start(t); o.stop(t + .2);
+}
+function crash(t) {
+  // 큰상이 넘어가는 둔탁한 소리 + 그릇이 흩어지는 소리
+  const c = actx, o = c.createOscillator(), g = c.createGain();
+  o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(30, t + .5);
+  g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.001, t + .6);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + .65);
+  noise(t, 1.2, .25, 400, c.destination);
+  for (let i = 0; i < 6; i++) noise(t + .15 + i * .11 + Math.random() * .05, .12, .12, 3000 + i * 400, c.destination);
+}
+const TRACKS = {
+  main: {
+    bpm: 132,
+    chords: [[41, [65, 69, 72]], [48, [64, 67, 72]], [50, [65, 69, 74]], [46, [65, 70, 74]], [41, [65, 69, 72]], [48, [64, 67, 72]], [46, [65, 70, 74]], [48, [64, 67, 70]]],
+    mel: [[72, 0, 69, 72, 74, 72, 69, 0], [67, 0, 64, 67, 69, 67, 64, 0], [69, 0, 65, 69, 72, 0, 74, 72], [70, 69, 67, 65, 67, 0, 0, 0],
+      [72, 0, 69, 72, 77, 0, 76, 74], [72, 0, 67, 0, 76, 74, 72, 0], [74, 72, 70, 69, 70, 72, 74, 0], [72, 0, 0, 76, 77, 0, 0, 0]],
+    play(i, t, sd) {
+      const bar = Math.floor(i / 8) % 8, s = i % 8, [root, ch] = this.chords[bar], n = this.mel[bar][s];
+      if (n) { voice(t, n, sd * .8, 'square', .04); voice(t, n + 12, sd * .5, 'triangle', .02); }
+      if (s % 2 === 0) voice(t, s % 4 === 0 ? root : root + 7, sd * .9, 'triangle', .13);
+      else ch.forEach(m => voice(t, m - 12, sd * .45, 'square', .012));
+      if (s === 0 || s === 4) kick(t, .35);
+      if (s === 2 || s === 6) noise(t, .1, .09, 1800);
+      noise(t, .03, s % 2 ? .02 : .035, 7000);
+    },
+  },
+  ballad: {
+    bpm: 68,
+    chords: [[48, [60, 64, 67]], [47, [59, 62, 67]], [45, [57, 60, 64]], [43, [55, 59, 64]], [41, [57, 60, 65]], [40, [55, 60, 64]], [38, [57, 62, 65]], [43, [55, 59, 62]]],
+    // [음, 길이(8분음표 개수)]
+    mel: [[[76, 3], [74, 1], [72, 2], [74, 2]], [[71, 4], [67, 2], [72, 2]], [[72, 3], [71, 1], [69, 2], [72, 2]], [[67, 6], [0, 2]],
+      [[69, 2], [72, 2], [77, 3], [76, 1]], [[76, 2], [74, 2], [72, 4]], [[74, 2], [77, 2], [76, 2], [74, 2]], [[74, 4], [71, 2], [74, 2]]],
+    play(i, t, sd) {
+      const bar = Math.floor(i / 8) % 8, s = i % 8, [root, ch] = this.chords[bar];
+      let at = 0;
+      this.mel[bar].forEach(([n, len]) => {
+        if (at === s && n) { voice(t, n, len * sd * .95, 'sine', .12, { a: .05, r: .3, vib: 3.5, wet: true }); voice(t, n - 12, len * sd * .9, 'triangle', .03, { a: .05, r: .3 }); }
+        at += len;
+      });
+      const arp = [ch[0], ch[1], ch[2], ch[0] + 12, ch[2], ch[1], ch[2], ch[0] + 12];
+      voice(t, arp[s], sd * 1.8, 'triangle', .04, { r: sd, wet: true });
+      if (s === 0) { voice(t, root, sd * 7.8, 'sine', .15, { a: .03, r: .5 }); ch.forEach(m => voice(t, m, sd * 7.8, 'sine', .018, { a: .4, r: .8, wet: true })); kick(t, .18); }
+      if (s === 4) noise(t, .25, .05, 900, music.wet);
+    },
+  },
+};
+function tick() {
+  if (!music.track || !actx) return;
+  const T = TRACKS[music.track], sd = 60 / T.bpm / 2;
+  // 탭이 잠시 멈췄다 돌아오면 밀린 박자를 몰아서 치지 않도록 건너뛴다
+  if (music.next < actx.currentTime - .2) music.next = actx.currentTime + .05;
+  while (music.next < actx.currentTime + .15) {
+    try { T.play(music.step, music.next, sd); } catch (e) { /* 무시 */ }
+    music.next += sd; music.step = (music.step + 1) % 64;
+  }
+}
+function setTrack(name) { music.want = name; syncMusic(); }
+function syncMusic() {
+  const should = audioUnlocked && bgmOn && !muted ? music.want : null;
+  if (should === music.track) return;
+  clearInterval(music.timer);
+  if (music.gain && actx) {
+    const g = music.gain; g.gain.setTargetAtTime(0, actx.currentTime, .12);
+    setTimeout(() => { try { g.disconnect(); } catch (e) { /* 무시 */ } }, 1500);
+  }
+  music.gain = null; music.wet = null; music.track = null;
+  if (!should) return;
+  const c = audio(); if (!c) return;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(should === 'ballad' ? .9 : .6, c.currentTime + .6);
+  g.connect(c.destination);
+  // 발라드용 잔향(딜레이)
+  const wet = c.createGain(), dl = c.createDelay(1), fb = c.createGain();
+  dl.delayTime.value = .33; fb.gain.value = .32;
+  wet.connect(g); wet.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(g);
+  music.gain = g; music.wet = wet; music.track = should;
+  music.step = 0; music.next = c.currentTime + .08;
+  music.timer = setInterval(tick, 40);
+  tick();
+}
+// 브라우저 자동 재생 정책 때문에 첫 클릭·터치·키 입력 때 소리를 켠다
+function unlockAudio() {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  audio();
+  syncMusic();
+}
+['pointerdown', 'keydown', 'touchend'].forEach(ev => document.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', () => {
+  if (!actx) return;
+  if (document.hidden) actx.suspend(); else actx.resume();
+});
 
 /* ================= 캐릭터 설정 ================= */
 let stepIdx = 0;
 function stepsList() {
-  const s = ['gender', 'marital', 'status'];
+  const s = ['gender', 'marital'];
+  if (isMarried()) s.push('spouse');
+  s.push('status');
   if (setup.status === 'kid2' || setup.status === 'kid3') s.push('mix');
   s.push('comfort', 'summary');
   return s;
 }
 const LABEL = {
-  gender: { female: '여성', male: '남성', custom: '직접 입력', none: '선택하지 않음' },
+  gender: { female: '여성', male: '남성' },
   marital: { single: '미혼', married: '기혼' },
+  spouse: { goguma: '고구마 배우자', normal: '보통 배우자', cider: '사이다 배우자' },
   status: { minor: '미성년자', jobseeker: '취업 준비 중', worker: '직장인', nokids: '자녀 없음', pregnant: '임신 중', kid1: '자녀 1명', kid2: '자녀 2명', kid3: '자녀 3명 이상' },
   mix: { daughters: '딸만', sons: '아들만', mixed: '딸과 아들' },
 };
@@ -389,12 +556,12 @@ function optCard(key, value, label, sub, emoji, lookForPreview) {
   b.appendChild(document.createTextNode(label));
   if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); }
   b.addEventListener('click', () => {
-    if (key === 'marital' && setup.marital !== value) { setup.status = null; setup.mix = null; }
+    if (key === 'marital' && setup.marital !== value) { setup.status = null; setup.mix = null; setup.spouse = null; }
     if (key === 'status' && !/kid2|kid3/.test(value)) setup.mix = null;
     setup[key] = value;
     sfx('select');
     renderStep();
-    if (!(key === 'gender' && value === 'custom')) setTimeout(() => { if (stepValid()) nextStep(); }, 220);
+    setTimeout(() => { if (stepValid()) nextStep(); }, 220);
   });
   return b;
 }
@@ -402,6 +569,7 @@ function stepValid() {
   const k = stepsList()[stepIdx];
   if (k === 'gender') return !!setup.gender;
   if (k === 'marital') return !!setup.marital;
+  if (k === 'spouse') return !!setup.spouse;
   if (k === 'status') return !!setup.status;
   if (k === 'mix') return !!setup.mix;
   return true;
@@ -420,22 +588,19 @@ function renderStep() {
   if (k === 'gender') {
     H.textContent = '캐릭터 외형을 골라 주세요';
     const g = grid();
-    g.append(optCard('gender', 'female', '여성', null, null, LOOKS.female), optCard('gender', 'male', '남성', null, null, LOOKS.male),
-      optCard('gender', 'custom', '직접 입력', null, null, LOOKS.neutral), optCard('gender', 'none', '선택하지 않음', null, null, LOOKS.neutral));
-    if (setup.gender === 'custom') {
-      const inp = document.createElement('input');
-      inp.className = 'custom-input'; inp.maxLength = 12; inp.placeholder = '원하는 표현을 적어 주세요 (선택)';
-      inp.setAttribute('aria-label', '성별 직접 입력'); inp.value = setup.genderText;
-      inp.addEventListener('input', () => { setup.genderText = inp.value; });
-      inp.addEventListener('keydown', e => { if (e.key === 'Enter') nextStep(); });
-      body.appendChild(inp);
-      setTimeout(() => inp.focus({ preventScroll: true }), 30);
-    }
+    g.append(optCard('gender', 'male', '남성', null, null, LOOKS.male), optCard('gender', 'female', '여성', null, null, LOOKS.female));
     note('성별은 캐릭터 외형에만 쓰여요. 잔소리 강도나 능력치는 모두 똑같아요.');
   } else if (k === 'marital') {
     H.textContent = '결혼 여부는요?';
     const g = grid();
     g.append(optCard('marital', 'single', '미혼', null, '🙋'), optCard('marital', 'married', '기혼', '배우자와 함께 가요', '💑'));
+  } else if (k === 'spouse') {
+    H.textContent = '배우자 우정은 어떤 사람인가요?';
+    const g = grid();
+    g.append(optCard('spouse', 'goguma', '고구마 배우자', '옆에서 속 터지는 말로 뒤집어요 · 어려움', '🍠'),
+      optCard('spouse', 'normal', '보통 배우자', '대부분 끼어들지 않아요 · 보통', '😶'),
+      optCard('spouse', 'cider', '사이다 배우자', '속 시원하게 내 편을 들어요 · 쉬움', '🥤'));
+    note('배우자 성향은 큰집 큰상에서의 난이도를 바꿔요.');
   } else if (k === 'status') {
     H.textContent = isMarried() ? '지금 우리 집은요?' : '요즘 나는요?';
     const g = grid();
@@ -471,11 +636,12 @@ function renderStep() {
     c.restore();
     wrap.appendChild(cv);
     const dl = document.createElement('dl');
-    const rows = [['외형', setup.gender === 'custom' ? (setup.genderText.trim() || '직접 입력') : LABEL.gender[setup.gender]],
-      ['결혼 여부', LABEL.marital[setup.marital]], ['상황', LABEL.status[setup.status]]];
+    const rows = [['외형', LABEL.gender[setup.gender]], ['결혼 여부', LABEL.marital[setup.marital]]];
+    if (isMarried()) rows.push(['배우자 성향', LABEL.spouse[setup.spouse]]);
+    rows.push(['상황', LABEL.status[setup.status]]);
     if (setup.mix) rows.push(['아이들', LABEL.mix[setup.mix]]);
     rows.push(['편의 설정', [setup.soft ? '강도 낮춤' : '보통 강도', setup.skipFamily ? '자녀 질문 건너뜀' : null, opts.defense ? '방어 액션 켬' : '방어 액션 끔'].filter(Boolean).join(' · ')]);
-    if (isMarried()) rows.push(['함께 가는 사람', '배우자 하늘' + (kidCount() ? ` · 아이 ${kidCount()}명` : '')]);
+    if (isMarried()) rows.push(['함께 가는 사람', '배우자 우정' + (kidCount() ? ` · 아이 ${kidCount()}명` : '')]);
     else rows.push(['든든한 편', '사촌 다온 (큰집에 있어요)']);
     rows.forEach(([a, b]) => { const dt = document.createElement('dt'); dt.textContent = a; const dd = document.createElement('dd'); dd.textContent = b; dl.append(dt, dd); });
     wrap.appendChild(dl);
@@ -504,12 +670,12 @@ function newState() {
   return {
     scene: 'village', st: Object.assign({}, START), ended: false, busy: false,
     soft: setup.soft, skipFamily: setup.skipFamily,
-    count: { deflect: 0, boundary: 0, askback: 0, help: 0, rest: 0, snap: 0, short: 0, eat: 0, share: 0 },
+    count: { deflect: 0, boundary: 0, askback: 0, help: 0, rest: 0, snap: 0, short: 0, eat: 0 },
     support: 0, helpCount: 0, allyOffers: 0, combo: 0, restUsed: 0, breathers: 0, warned: {}, talked: {}, rested: false,
-    plate: JEON_PLATE, qi: 0, qn: QUESTION_COUNT, speaker: null, eatAnim: 0, cool: {},
+    qi: 0, qn: QUESTION_COUNT, speaker: null, eatAnim: 0, flip: null, flipArm: 0,
   };
 }
-const STAT_LABEL = { hp: 'HP', rep: '평판', wt: '몸무게 증가', stress: '스트레스', cheer: '응원' };
+const STAT_LABEL = { hp: 'HP', rep: '평판', wt: '몸무게', stress: '스트레스', cheer: '응원' };
 // 받침 유무에 따라 '로/으로'를 붙인다(ㄹ 받침은 '로')
 function ro(word) {
   const last = word[word.length - 1];
@@ -529,7 +695,7 @@ function noticeFor(k, diff, cause) {
   const why = ro(cause || NOTICE_DEFAULT[k]), n = Math.abs(diff);
   if (k === 'hp' && diff < 0) notice(`❤️ ${why} HP가 ${n} 감소했다.`, 'hp');
   else if (k === 'rep' && diff < 0) notice(`⭐ ${why} 평판이 ${n} 떨어졌다.`, 'rep');
-  else if (k === 'wt' && diff > 0) notice(`🍳 ${why} 몸무게가 ${n} 늘었다.`, 'wt');
+  else if (k === 'wt' && diff > 0) notice(`🍳 ${why} 몸무게가 ${n}kg 늘었다.`, 'wt');
 }
 function notice(msg, kind, ms) {
   const box = $('#notices');
@@ -541,7 +707,7 @@ function notice(msg, kind, ms) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, ms || 3200);
 }
 function apply(d, why, cause) {
-  if (!state || state.ended) return;
+  if (!state || state.ended || state.flip) return;
   const s = state.st;
   let slot = 0;
   ['hp', 'rep', 'wt', 'stress', 'cheer'].forEach(k => {
@@ -552,7 +718,7 @@ function apply(d, why, cause) {
     if (!diff) return;
     noticeFor(k, diff, cause && cause[k]);
     const good = (k === 'stress' || k === 'wt') ? diff < 0 : diff > 0;
-    floatText(`${STAT_LABEL[k]} ${diff > 0 ? '+' : ''}${diff}`, k === 'wt' ? '' : (good ? 'pos' : 'neg'), slot++);
+    floatText(`${STAT_LABEL[k]} ${diff > 0 ? '+' : ''}${diff}${k === 'wt' ? 'kg' : ''}`, k === 'wt' ? '' : (good ? 'pos' : 'neg'), slot++);
     const hb = { hp: '.hb-hp', rep: '.hb-rep', wt: '.hb-wt' }[k];
     if (hb) { const el = $(hb); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   });
@@ -590,22 +756,17 @@ function floatText(txt, cls, slot) {
 function updateHUD() {
   const s = state.st;
   $('#gStress').style.width = s.stress + '%'; $('#gStressN').textContent = s.stress;
-  $('#gCheer').style.width = s.cheer + '%'; $('#gCheerN').textContent = s.cheer;
+  $('#gHp').style.width = s.hp + '%'; $('#gHpN').textContent = s.hp;
+  $('#gRep').style.width = s.rep + '%'; $('#gRepN').textContent = s.rep;
   $('.g-stress').classList.toggle('hot', s.stress >= 70);
-  $('#hHp').textContent = s.hp; $('#hRep').textContent = s.rep; $('#hWt').textContent = '+' + s.wt;
+  $('#hCheer').textContent = s.cheer; $('#hWt').textContent = '+' + s.wt + 'kg';
   $('#hbHp').style.width = s.hp + '%'; $('#hbHpN').textContent = s.hp;
   $('#hbRep').style.width = s.rep + '%'; $('#hbRepN').textContent = s.rep;
-  $('#hbWt').style.width = s.wt + '%'; $('#hbWtN').textContent = '+' + s.wt;
+  $('#hbWt').style.width = Math.min(100, s.wt / PIG_KG * 100) + '%'; $('#hbWtN').textContent = '+' + s.wt + 'kg';
   const dHp = s.hp <= DANGER.hp, dRep = s.rep <= DANGER.rep, dWt = s.wt >= DANGER.wt;
   $('.hb-hp').classList.toggle('danger', dHp); $('.hb-rep').classList.toggle('danger', dRep); $('.hb-wt').classList.toggle('danger', dWt);
-  const spans = $('#hudStats').children;
-  spans[0].classList.toggle('danger', dHp); spans[1].classList.toggle('danger', dRep); spans[2].classList.toggle('danger', dWt);
-  let near;
-  if (dHp) near = '⚠ 홧병 엔딩 위험 (HP 낮음)';
-  else if (dRep) near = '⚠ 버르장머리 엔딩 위험 (평판 낮음)';
-  else if (dWt) near = '⚠ 뚱보 엔딩 위험 (몸무게 증가량 높음)';
-  else near = '지금 가까운 엔딩: ' + ENDINGS[evaluateEnding(true)].title;
-  $('#hudEnding').textContent = near;
+  $('.g-hp').classList.toggle('hot', dHp); $('.g-rep').classList.toggle('hot', dRep);
+  $('#hudStats').children[1].classList.toggle('danger', dWt);
 }
 function warn(msg) {
   // 위험 안내도 같은 알림창 묶음에 더 오래 띄워 겹치지 않게 한다
@@ -613,16 +774,17 @@ function warn(msg) {
 }
 function checkDanger() {
   const s = state.st, w = state.warned;
-  if (s.hp <= DANGER.hp && !w.hp) { w.hp = 1; warn('⚠ HP가 30 이하예요! 물 마시기·잠깐 쉬기·정자에서 쉬기로 회복할 수 있어요.'); }
-  if (s.rep <= DANGER.rep && !w.rep) { w.rep = 1; warn('⚠ 평판이 20 이하예요! 쏘아붙이는 답이 계속되면 버르장머리 엔딩이에요.'); }
-  if (s.wt >= DANGER.wt && !w.wt) { w.wt = 1; warn('⚠ 몸무게 증가량 70! 부침개를 더 먹으면 뚱보 엔딩이 가까워요.'); }
+  // 어떤 엔딩이 가까운지는 알려 주지 않는다
+  if (s.hp <= DANGER.hp && !w.hp) { w.hp = 1; warn('⚠ HP가 30 이하예요! 잠깐 쉬기·정자에서 쉬기로 회복할 수 있어요.'); }
+  if (s.rep <= DANGER.rep && !w.rep) { w.rep = 1; warn('⚠ 평판이 20 이하예요! 말이 계속 뾰족하면 큰일 나요.'); }
+  if (s.wt >= DANGER.wt && !w.wt) { w.wt = 1; warn(`⚠ 몸무게 +${s.wt}kg! 부침개는 이제 조금만…`); }
 }
 function checkLimits() {
   const s = state.st;
   let key = null;
-  if (s.hp <= 0) key = 'hwabyeong'; else if (s.rep <= 0) key = 'rude'; else if (s.wt >= 100) key = 'full';
+  if (s.hp <= 0) key = 'hwabyeong'; else if (s.rep <= 0) key = 'rude'; else if (s.wt >= PIG_KG) key = 'full';
   if (!key) return false;
-  const msg = { hwabyeong: 'HP 0 · 스트레스 과부하', rude: '평판 0 · 큰상에 정적이…', full: '몸무게 증가량 최대 · 부침개가 동났다!' }[key];
+  const msg = { hwabyeong: 'HP 0 · 스트레스 과부하', rude: '평판 0 · 큰상에 정적이…', full: `몸무게 +${PIG_KG}kg · 꿀꿀!` }[key];
   endGame(key, msg);
   return true;
 }
@@ -631,9 +793,9 @@ function checkLimits() {
 const ENDINGS = {
   hwabyeong: { title: '홧병 엔딩', eyebrow: 'ENDING · 스트레스 과부하', text: '질문이 너무 많이 쌓였어요. HP가 바닥나 “스트레스 과부하” 상태가 되었습니다.\n당신은 조용히 일어나 마루 끝에 앉아 달을 봅니다. 오늘은 여기까지 해도 괜찮아요.\n쌓일 땐 자리를 잠시 벗어나 쉬는 것도 나를 돌보는 방법이에요. (게임 속 표현이며 실제 질병을 뜻하지 않아요.)' },
   rude: { title: '버르장머리 엔딩', eyebrow: 'ENDING · 평판 0', text: '참다 참다 던진 말이 너무 뾰족했나 봐요. 큰아버지 안경이 콧등으로 스르륵, 고모 젓가락 사이 송편이 데구루루… 큰상에 정적이 흐릅니다.\n평판은 친척들의 반응을 보여 주는 게임 수치일 뿐, 당신의 가치를 뜻하지 않아요. 다음엔 “선 긋기”처럼 단단하지만 부드러운 말로도 충분히 마음을 전할 수 있어요.' },
-  full: { title: '뚱보 엔딩', eyebrow: 'ENDING · 몸무게 증가량 최대', text: '말 대신 부침개를 고르고, 또 골랐더니… 큰상 위 부침개가 한 장도 남지 않았어요! 당신은 만족스럽게 배를 통통 두드립니다.\n잔소리는 귓등으로, 고소함은 입안으로. 몸무게 증가량은 게임 속 수치일 뿐, 실제 몸이나 외모와는 상관없어요.' },
+  full: { title: '돼지 엔딩', eyebrow: `ENDING · 몸무게 +${PIG_KG}kg`, text: '대답 대신 부침개, 또 부침개… 잔소리 한 마디에 한 장씩 먹다 보니 어느새 10kg이 불었어요! 당신은 만족스럽게 배를 통통 두드립니다. 꿀꿀.\n잔소리는 귓등으로, 고소함은 입안으로. 몸무게는 게임 속 수치일 뿐, 실제 몸이나 외모와는 상관없어요.' },
   together: { title: '서로 편이 된 엔딩', eyebrow: 'SPECIAL ENDING', text: '혼자 버티지 않았어요. 도움을 청했고, {ally}는 당신 대신 싸우는 대신 당신의 뜻을 존중하며 옆에 섰습니다.\n“그 얘기는 저희가 정할게요.” 함께 정리한 대화 덕에 큰상 분위기도 한결 부드러워졌어요.' },
-  jeonking: { title: '부침개 대장 엔딩', eyebrow: 'SPECIAL ENDING', text: '부침개를 맛있게 먹고, 덜어 드리고, 상도 함께 차렸어요. “이 집 부침개는 네가 다 챙기는구나!” 웃음이 번지고 질문 대신 음식 이야기가 오갑니다.\n긴장이 풀린 큰상, 오늘의 대장은 당신이에요.' },
+  flip: { title: '밥상 엔딩', eyebrow: 'ENDING · 상 엎기 · 평판 0', text: '더는 못 참겠다! 당신이 큰상 모서리를 잡고 일어나는 순간, 모든 것이 느리게 흘러갑니다.\n허공을 나는 부침개, 빙글빙글 도는 송편, 두 손을 번쩍 든 친척들… 그리고 마루에 내려앉는 정적.\n평판은 0이 되었지만, 올 추석은 아무도 잊지 못할 거예요. (게임 속 연출일 뿐, 실제로 따라 하지 마세요!)' },
   peace: { title: '평화로운 귀가 엔딩', eyebrow: 'ENDING', text: '때론 넘기고 때론 짧게 답하며 큰상을 무사히 마쳤어요. 보름달 아래, 자신에게 편한 방식으로 명절을 마무리하고 집으로 돌아갑니다.' },
 };
 const PEACE_VARIANTS = {
@@ -645,9 +807,8 @@ const PEACE_VARIANTS = {
 const CONDITIONS = {
   hwabyeong: s => s.st.hp <= 0,
   rude: s => s.st.rep <= 0,
-  full: s => s.st.wt >= 100,
+  full: s => s.st.wt >= PIG_KG,
   together: s => s.helpCount >= SPECIAL.togetherHelp && s.support >= SPECIAL.togetherSupport,
-  jeonking: s => s.count.eat >= SPECIAL.jeonKingEat && s.count.share >= SPECIAL.jeonKingShare && s.st.wt < 100,
   peace: () => true,
 };
 function evaluateEnding() {
@@ -658,13 +819,14 @@ async function endGame(key, msg) {
   state.ended = true;
   closeDialog();
   $('#ovBreath').hidden = true;
-  await fade(msg || '명절 마무리', 1300);
+  $('#btnFlip').hidden = true;
+  await fade(msg || '명절 마무리', key === 'flip' ? 1800 : 1300);
   showEnding(key || evaluateEnding());
   unfade();
 }
 function showEnding(key) {
   const E = ENDINGS[key];
-  let title = E.title, text = E.text.replace('{ally}', isMarried() ? '배우자 하늘' : '사촌 다온');
+  let title = E.title, text = E.text.replace('{ally}', isMarried() ? '배우자 우정' : '사촌 다온');
   const c = state.count;
   const restN = c.rest + (state.st && state.rested ? 1 : 0);
   if (key === 'peace') {
@@ -676,11 +838,11 @@ function showEnding(key) {
   $('#endText').textContent = text;
   const s = state.st;
   $('#endStats').innerHTML = '';
-  [['❤️ HP', s.hp], ['⭐ 평판', s.rep], ['🍳 몸무게 증가', '+' + s.wt], ['📣 응원', s.cheer]].forEach(([a, b]) => {
+  [['❤️ HP', s.hp], ['⭐ 평판', s.rep], ['🍳 몸무게', '+' + s.wt + 'kg'], ['📣 응원', s.cheer]].forEach(([a, b]) => {
     const d = document.createElement('div'); d.innerHTML = `<small>${a}</small><b>${b}</b>`; $('#endStats').appendChild(d);
   });
   const styles = [['🔀 화제 돌리기', c.deflect], ['🚧 선 긋기', c.boundary], ['🔁 되묻기', c.askback], ['🤝 도움 요청', c.help], ['🌿 쉬어 가기', restN],
-    ['⏩ 짧게 답하기', c.short], ['🥞 부침개', c.eat], ['🤲 나누기·돕기', c.share], ['💥 쏘아붙이기', c.snap]].filter(x => x[1] > 0);
+    ['⏩ 짧게 답하기', c.short], ['🥞 부침개', c.eat], ['💥 쏘아붙이기', c.snap], ['🙃 상 엎기', key === 'flip' ? 1 : 0]].filter(x => x[1] > 0);
   const max = Math.max(0, ...styles.map(x => x[1]));
   $('#endStyle').innerHTML = '';
   if (!styles.length) styles.push(['🙂 조용히 지켜보기', 1]);
@@ -688,13 +850,27 @@ function showEnding(key) {
   drawEndArt(key);
   state.scene = 'ending';
   show('scrEnd');
-  sfx(key === 'hwabyeong' || key === 'rude' ? 'bad' : 'good');
+  // 밥상 엔딩은 아련한 발라드가 이어지고, 나머지 엔딩은 경쾌한 기본 음악으로 돌아간다
+  if (key !== 'flip') { sfx(key === 'hwabyeong' || key === 'rude' ? 'bad' : 'good'); setTrack('main'); }
+  loadComments();
   $('#btnRetry').focus({ preventScroll: true });
+}
+/* 라이브리 댓글: 뉴시스 기사와 같은 설치 코드로 엔딩 화면에서만 불러온다 */
+let commentsLoaded = false;
+function loadComments() {
+  if (commentsLoaded) return;
+  commentsLoaded = true;
+  window.livereOptions = { refer: 'visual.newsis.com/arcade/jansori/', site: 'https://visual.newsis.com/arcade/jansori/' };
+  const add = src => { const j = document.createElement('script'); j.src = src; j.async = true; document.body.appendChild(j); };
+  add('https://101.livere.co.kr/B/passport/livere8_passport.js');
+  if (typeof window.LivereTower !== 'function') add('https://cdn-city.livere.com/js/embed.dist.js');
 }
 
 /* ================= 대화창 ================= */
 const dlg = { open: false, typing: false, timer: 0, resolve: null, full: '', buttons: [], after: null };
 function say(sp, text, choices, o = {}) {
+  // 상을 엎는 중에는 남은 대화가 끼어들지 않도록 멈춰 둔다
+  if (state && state.flip) return new Promise(() => {});
   return new Promise(resolve => {
     const box = $('#dialog');
     dlg.open = true; dlg.resolve = resolve; dlg.full = text; dlg.buttons = [];
@@ -841,12 +1017,13 @@ function resize() {
   ctx.imageSmoothingEnabled = false;
 }
 const keys = new Set();
-const input = { x: 0, y: 0, run: false, padRun: false };
+const input = { x: 0, y: 0 };
+const WALK_SPEED = 7;                                  // 모든 플레이어는 항상 달리기 속도로 이동
 const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 
 document.addEventListener('keydown', e => {
   if (!state || (state.scene !== 'village' && state.scene !== 'house')) return;
-  if ($('#scrGame').hidden) return;
+  if ($('#scrGame').hidden || state.flip) return;
   const k = e.key, tag = (e.target.tagName || '').toLowerCase();
   if (k === 'Escape') { e.preventDefault(); toggleSettings(); return; }
   if (!$('#ovSettings').hidden || !$('#ovBreath').hidden) return;
@@ -868,11 +1045,10 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (MOVE[e.code]) { e.preventDefault(); keys.add(e.code); }
-  if (k === 'Shift') input.run = true;
   if ((k === 'e' || k === 'E' || k === 'Enter') && tag !== 'button' && state.scene === 'village') { e.preventDefault(); interact(); }
 });
-document.addEventListener('keyup', e => { keys.delete(e.code); if (e.key === 'Shift') input.run = false; });
-window.addEventListener('blur', () => { keys.clear(); input.run = false; });
+document.addEventListener('keyup', e => { keys.delete(e.code); });
+window.addEventListener('blur', () => { keys.clear(); });
 
 /* 터치 패드 */
 (function setupTouch() {
@@ -896,7 +1072,6 @@ window.addEventListener('blur', () => { keys.clear(); input.run = false; });
     if (dlg.open) { if (dlg.typing) finishTyping(); else if (dlg.buttons.length === 1) dlg.buttons[0].click(); return; }
     interact();
   });
-  $('#tRun').addEventListener('click', () => { input.padRun = !input.padRun; $('#tRun').classList.toggle('on', input.padRun); });
   const mark = () => stage.classList.add('is-touch');
   if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) mark();
   window.addEventListener('touchstart', mark, { passive: true, once: true });
@@ -990,7 +1165,12 @@ const isSolid = (tx, ty) => tx < 0 || ty < 0 || tx >= MW || ty >= MH || solid[ty
 function blocked(x, y) {
   const hw = .3;
   for (const [px, py] of [[x - hw, y - .3], [x + hw, y - .3], [x - hw, y - .02], [x + hw, y - .02]]) if (isSolid(Math.floor(px), Math.floor(py))) return true;
-  for (const n of npcs) if (!n.walking && Math.hypot(n.x - x, (n.y - y) * 1.4) < .62) return true;
+  // 이웃이 제자리로 돌아가다 플레이어와 겹쳐도 갇히지 않도록, 멀어지는 이동은 막지 않는다
+  for (const n of npcs) {
+    if (n.walking) continue;
+    const dn = Math.hypot(n.x - x, (n.y - y) * 1.4);
+    if (dn < .62 && dn <= Math.hypot(n.x - player.x, (n.y - player.y) * 1.4)) return true;
+  }
   return false;
 }
 function updateVillage(dt) {
@@ -998,13 +1178,13 @@ function updateVillage(dt) {
   keys.forEach(c => { dx += MOVE[c][0]; dy += MOVE[c][1]; });
   if (dx || dy) { const m = Math.hypot(dx, dy); dx /= m; dy /= m; } else { dx = input.x; dy = input.y; }
   const moving = Math.hypot(dx, dy) > .05;
-  const sp = (input.run || input.padRun ? 7 : 4) * dt;
+  const sp = WALK_SPEED * dt;
   if (moving) {
     if (Math.abs(dx) > Math.abs(dy)) player.dir = dx > 0 ? 'right' : 'left'; else player.dir = dy > 0 ? 'down' : 'up';
     const nx = player.x + dx * sp, ny = player.y + dy * sp;
     if (!blocked(nx, player.y)) player.x = clamp(nx, .35, MW - .35);
     if (!blocked(player.x, ny)) player.y = clamp(ny, .4, MH - .05);
-    player.anim += dt * (input.run || input.padRun ? 12 : 8);
+    player.anim += dt * 12;
     const last = trail[0];
     if (!last || Math.hypot(last.x - player.x, last.y - player.y) > .12) { trail.unshift({ x: player.x, y: player.y, dir: player.dir }); if (trail.length > 80) trail.pop(); }
   } else player.anim = 0;
@@ -1013,6 +1193,8 @@ function updateVillage(dt) {
     if (t) { const moved = Math.hypot(f.x - t.x, f.y - t.y) > .01; f.x = t.x; f.y = t.y; f.dir = t.dir; f.anim = moved ? player.anim : 0; }
   });
   if (checkIntercept()) return;
+  // 큰집 대문 앞에 닿으면 묻지 않고 바로 들어간다
+  if (player.y < 7.95 && player.x > 28.6 && player.x < 31.4) { enterGate(); return; }
   // 상호작용 안내
   const tg = nearestTarget();
   const hint = $('#hint');
@@ -1022,7 +1204,6 @@ function updateVillage(dt) {
 function targets() {
   const list = npcs.map(n => ({ x: n.x, y: n.y, r: 1.5, label: NPC[n.id].name + (state.talked[n.id] ? '' : ' 💬'), fn: () => talkVillage(n) }));
   list.push({ x: 18.5, y: 12.2, r: 1.7, label: state.rested ? '정자 (이미 쉬었어요)' : '정자 마루에 앉아 쉬기 🌿', fn: restPavilion });
-  list.push({ x: 30, y: 7.2, r: 1.8, label: '큰집 대문 들어가기 🚪', fn: enterGate });
   return list;
 }
 function nearestTarget() {
@@ -1059,7 +1240,7 @@ async function talkVillage(n, intercepted) {
     { tag: '🔀 화제 돌리기', label: VILLAGE[n.id].deflect, value: 'deflect' },
     { tag: '🚧 정중하게 선 긋기', label: '그 얘기는 제가 천천히 생각해 볼게요. 명절 잘 보내세요!', value: 'boundary' },
     { tag: '⏩ 짧게 답하고 이동', label: '네, 네~ 들어가 볼게요!', value: 'short' },
-    { tag: '🤝 도움 요청', label: married ? '(하늘에게 눈짓) 우리 큰집에서 기다리시지?' : '(사촌 다온에게 SOS 문자를 보낸다)', value: 'help' },
+    { tag: '🤝 도움 요청', label: married ? '(우정에게 눈짓) 우리 큰집에서 기다리시지?' : '(사촌 다온에게 SOS 문자를 보낸다)', value: 'help' },
     { tag: '💥 쏘아붙이기', label: '제 인생은 제가 알아서 해요! 신경 끄세요!', value: 'snap', rude: true },
   ]);
   if (state.ended) return;
@@ -1075,6 +1256,13 @@ async function talkVillage(n, intercepted) {
   } else if (v === 'short') {
     apply({ stress: 2, hp: -1 }, '', { hp: '서두른 대답' });
     await say(P, '…대답이 왜 그렇게 짧어? 서운하게.');
+  } else if (v === 'help' && married && setup.spouse === 'goguma') {
+    // 고구마 배우자는 도와 달라는 눈짓을 못 알아듣고 오히려 거든다
+    await say(NPC.spouse, '(우정) 아유, 어르신 말씀이 다 맞아요~ 제가 옆에서 잘 챙길게요. 호호.');
+    if (state.ended) return;
+    apply({ stress: 6, hp: -3, cheer: -2 }, '배우자의 맞장구', { hp: '배우자의 맞장구' });
+    if (state.ended) return;
+    await say(P, '그려, 배우자가 아주 똑똑하구먼! 너도 좀 보고 배워.');
   } else if (v === 'help') {
     state.helpCount++; state.support++;
     apply({ stress: -5, cheer: 6, rep: 1 });
@@ -1128,11 +1316,10 @@ async function restPavilion() {
   state.busy = false;
 }
 async function enterGate() {
+  if (state.busy || state.ended) return;
   state.busy = true;
-  const c = await say({ name: '큰집 대문', role: '목표 지점', look: playerLook() }, '큰집 대문 앞이에요. 안에서 웃음소리와 부침개 냄새가 새어 나옵니다. 들어갈까요?',
-    [{ label: '🚪 들어간다', value: 'go' }, { label: '조금 더 둘러본다', value: 'stay' }]);
-  closeDialog();
-  if (c.value !== 'go') { state.busy = false; return; }
+  keys.clear(); input.x = input.y = 0;
+  $('#hint').hidden = true;
   sfx('door');
   await fade('큰집 안방 · 큰상 앞', 1100);
   startHouse();
@@ -1318,8 +1505,10 @@ function startGame() {
   fl.forEach((L, i) => followers.push({ x: player.x - .1 * (i + 1), y: player.y, dir: 'right', look: L, anim: 0 }));
   closeDialog();
   stage.classList.remove('in-house');
-  $('#food').hidden = true; $('#touch').classList.remove('off');
+  $('#btnFlip').hidden = true; $('#btnFlip').classList.remove('armed'); $('#flipFx').hidden = true;
+  $('#touch').classList.remove('off');
   $('#warn').hidden = true; $('#hint').hidden = true;
+  setTrack('main');
   show('scrGame');
   resize();
   updateHUD(); updateGoal();
@@ -1333,10 +1522,10 @@ function layoutHouse() {
   const tw = Math.min(LW * .78, 230), th = 40;
   const tx = (LW - tw) / 2;
   // 대화창이 열리면 큰상을 대화창 위로 올려 플레이어 자리가 가려지지 않게 한다
-  const d = $('#dialog'), f = $('#food');
+  const d = $('#dialog');
   const sc = stage.clientWidth / LW || 1;
   const avail = d.hidden ? LH : d.offsetTop / sc;
-  const minTy = (f.hidden ? 0 : (f.offsetTop + f.offsetHeight) / sc) + 22;
+  const minTy = 30;
   const want = clamp(avail - 4 - 26 - th, minTy, Math.max(minTy, LH * .42));
   state.houseTy = state.houseTy == null ? want : state.houseTy + (want - state.houseTy) * .15;
   const ty = Math.round(state.houseTy);
@@ -1357,6 +1546,12 @@ function drawHouse(time) {
   const c = ctx;
   layoutHouse();
   const P = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  if (state.flip) {
+    // 상 엎기: 카메라가 큰상 쪽으로 천천히 다가간다
+    const t = seats.table, z = 1 + .55 * easeIO(clamp((time - state.flip.t0) / FLIP_DUR / .35, 0, 1));
+    c.save(); c.fillStyle = '#e7c37a'; c.fillRect(0, 0, LW, LH);
+    c.translate(t.x + t.w / 2, t.y + t.h / 2); c.scale(z, z); c.translate(-(t.x + t.w / 2), -(t.y + t.h / 2));
+  }
   const wallH = Math.round(LH * .34);
   P(0, 0, LW, wallH, '#efe2c4');
   for (let i = 0; i < LW; i += 40) { P(i, 0, 3, wallH, '#8b5a2b'); }
@@ -1375,25 +1570,49 @@ function drawHouse(time) {
   P(0, wallH, LW, LH - wallH, '#e7c37a');
   for (let y = wallH + 12; y < LH; y += 18) P(0, y, LW, 1, '#d4ab5e');
   const tb = seats.table;
+  const F = state.flip;
+  // 상 엎기 진행도(0~1)와 표정
+  const fp = F ? clamp((time - F.t0) / FLIP_DUR, 0, 1) : 0;
   // 친척(상 뒤)
   const drawRel = id => {
     const s = seats[id]; if (!s) return;
     const L = NPC[id].look;
+    if (F) {
+      // 깜짝 놀라 두 손을 번쩍 들고 몸을 젖힌다(슬로모션)
+      const jump = fp > .1 ? Math.round(-Math.abs(Math.sin((time - F.t0) * 1.4 + s.x)) * 3) : 0;
+      drawPerson(c, s.x, s.y + jump, L, { dir: s.dir, seated: true, wave: fp > .08, waveR: fp > .08, mouth: '#5a1a1a' });
+      if (fp > .12) { c.fillStyle = '#e0464f'; c.font = 'bold 8px sans-serif'; c.fillText(id === 'bigdad' ? '?!' : '!!', Math.round(s.x - 4), Math.round(s.y - 22 + jump)); }
+      return;
+    }
     const talking = state.speaker === id;
     const bob = talking ? Math.round(Math.sin(time * 10)) : 0;
     drawPerson(c, s.x, s.y + bob, L, { dir: s.dir, seated: true, mouth: talking && Math.sin(time * 14) > 0 ? '#7a2a2a' : undefined, wave: id === 'cousin' && state.allyWave > time });
     if (talking) { P(s.x - 4, s.y - 30, 9, 9, '#fff'); P(s.x - 4, s.y - 30, 9, 1, '#2a1a12'); c.fillStyle = '#e0464f'; c.fillRect(Math.round(s.x - 1), Math.round(s.y - 28), 3, 4); c.fillRect(Math.round(s.x - 1), Math.round(s.y - 23), 3, 1); }
   };
   ['bigmom', 'bigdad', 'aunt'].forEach(drawRel);
+  const cx = tb.x + tb.w / 2, cy = tb.y + tb.h / 2;
+  if (F) {
+    drawFlip(c, P, tb, cx, cy, fp, time);
+    // 옆자리·앞줄
+    ['uncle', 'cousin'].forEach(drawRel);
+    if (isMarried()) drawPerson(c, seats.spouse.x, seats.spouse.y, LOOKS.spouse, { dir: 'up', seated: true, wave: fp > .1, waveR: fp > .1 });
+    kidLooks().forEach((L, i) => { if (!kidCount()) return; const s = seats['kid' + i]; drawPerson(c, s.x, s.y, L, { dir: 'up', seated: true, wave: true }); });
+    const ps = seats.player;
+    // 내가 벌떡 일어나 상을 넘기는 자세
+    drawPerson(c, ps.x, ps.y - (fp < .1 ? fp * 40 : 4), playerLook(), { dir: 'up', wave: true, waveR: true });
+    drawFlipParts(c, fp);
+    c.restore();
+    drawFlipFx(c, P, cx, cy, fp, time);
+    return { sx: ps.x, sy: ps.y - 20 };
+  }
   // 큰상
   P(tb.x - 4, tb.y + tb.h - 2, tb.w + 8, 6, '#6b2a14');
   P(tb.x, tb.y + tb.h + 4, 6, 8, '#6b2a14'); P(tb.x + tb.w - 6, tb.y + tb.h + 4, 6, 8, '#6b2a14');
   P(tb.x - 4, tb.y, tb.w + 8, tb.h, '#a5492a'); P(tb.x - 4, tb.y, tb.w + 8, 2, '#c8643c'); P(tb.x - 2, tb.y + 2, tb.w + 4, 1, '#8b3a1e');
   // 음식
   const dish = (x, y, r, col, rim) => { blob(c, x, y, r + 1, rim || '#f3f3f3'); blob(c, x, y, r, col); };
-  const cx = tb.x + tb.w / 2, cy = tb.y + tb.h / 2;
   dish(cx, cy, 8, '#e9c46a', '#ffffff');
-  for (let i = 0; i < Math.min(state.plate, 10); i++) { const a = i * 2.4; blob(c, cx + Math.cos(a) * 4, cy + Math.sin(a) * 3 - i * .4, 3, i % 2 ? '#e2b04a' : '#f0c75a'); P(cx + Math.cos(a) * 4 - 1, cy + Math.sin(a) * 3 - i * .4, 2, 1, '#5a8a3a'); }
+  for (let i = 0; i < Math.max(0, PIG_KG - state.st.wt); i++) { const a = i * 2.4; blob(c, cx + Math.cos(a) * 4, cy + Math.sin(a) * 3 - i * .4, 3, i % 2 ? '#e2b04a' : '#f0c75a'); P(cx + Math.cos(a) * 4 - 1, cy + Math.sin(a) * 3 - i * .4, 2, 1, '#5a8a3a'); }
   dish(tb.x + tb.w * .18, cy - 6, 6, '#f5f0e5'); [[-2, -1, '#f8f8f8'], [2, 0, '#a7d08c'], [0, 2, '#f4b6c2'], [-3, 2, '#f8f8f8']].forEach(([a, b, col]) => P(tb.x + tb.w * .18 + a - 1, cy - 6 + b - 1, 3, 2, col));
   dish(tb.x + tb.w * .82, cy - 6, 6, '#fffaf1'); P(tb.x + tb.w * .82 - 4, cy - 9, 4, 4, '#d7282f'); P(tb.x + tb.w * .82 + 1, cy - 8, 4, 4, '#e9c46a');
   dish(tb.x + tb.w * .3, cy + 9, 5, '#8b5a2b'); for (let i = -3; i < 4; i += 2) P(tb.x + tb.w * .3 + i, cy + 7, 1, 4, '#c47a3a');
@@ -1411,7 +1630,7 @@ function drawHouse(time) {
   kidLooks().forEach((L, i) => { if (!kidCount()) return; const s = seats['kid' + i]; drawPerson(c, s.x, s.y, L, { dir: 'up', seated: true }); });
   const ps = seats.player;
   const eating = state.eatAnim > time;
-  drawPerson(c, ps.x, ps.y + (eating ? Math.round(Math.sin(time * 20)) : 0), playerLook(), { dir: 'up', seated: true, belly: state.st.wt >= 60 });
+  drawPerson(c, ps.x, ps.y + (eating ? Math.round(Math.sin(time * 20)) : 0), playerLook(), { dir: 'up', seated: true, belly: state.st.wt >= 6 });
   if (eating) {
     const t = 1 - (state.eatAnim - time) / .9;
     const fx = cx + (ps.x - cx) * Math.min(1, t * 1.6), fy = cy + (ps.y - 14 - cy) * Math.min(1, t * 1.6) - Math.sin(Math.min(1, t * 1.6) * Math.PI) * 12;
@@ -1422,6 +1641,74 @@ function drawHouse(time) {
   c.fillStyle = 'rgba(255,170,90,.06)'; c.fillRect(0, 0, LW, LH);
   return { sx: ps.x, sy: ps.y - 16 * (playerLook().scale || 1) };
 }
+const easeIO = t => (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+// 큰상이 앞쪽 모서리부터 들려 공중에서 한 바퀴 뒤집히고, 다리를 하늘로 향한 채 내려앉는다
+function drawFlip(c, P, tb, cx, cy, fp, time) {
+  const e = easeIO(clamp((fp - .06) / .62, 0, 1));
+  const lift = Math.sin(e * Math.PI) * Math.min(30, LH * .14);
+  const cs = Math.cos(e * Math.PI);                  // 1 → -1: 위아래가 뒤집힌다
+  // 원근감을 살리려 완전히 납작해지지 않게 한다
+  const sy = Math.sign(cs || -1) * Math.max(.32, Math.abs(cs));
+  c.save();
+  c.translate(cx, cy - lift - e * 4);
+  c.rotate(-.12 * Math.sin(e * Math.PI));
+  c.scale(1, sy);
+  const hw = tb.w / 2 + 4, hh = tb.h / 2;
+  // 다리(앞쪽 아래) → 뒤집히면 위로 향한다
+  c.fillStyle = '#5a2210'; c.fillRect(-hw + 4, hh, 7, 11); c.fillRect(hw - 11, hh, 7, 11);
+  c.fillStyle = '#6b2a14'; c.fillRect(-hw, hh - 3, hw * 2, 7);
+  c.fillStyle = sy > 0 ? '#a5492a' : '#7d3318'; c.fillRect(-hw, -hh, hw * 2, tb.h);
+  c.fillStyle = sy > 0 ? '#c8643c' : '#5e2610'; c.fillRect(-hw, -hh, hw * 2, 3);
+  if (sy < 0) { c.fillStyle = '#6b2a14'; for (let i = -hw + 10; i < hw - 6; i += 18) c.fillRect(i, -hh + 4, 2, tb.h - 8); }
+  c.restore();
+}
+// 날아가는 음식: 실제보다 느리게(슬로모션) 포물선을 그리며 빙글빙글 돈다
+function drawFlipParts(c, fp) {
+  if (fp < .1) return;
+  const tt = clamp((fp - .1) / .9, 0, 1) * 2.4;
+  state.flip.parts.forEach((p, i) => {
+    const x = p.x + p.vx * tt, y = p.y + p.vy * tt + 36 * tt * tt, r = p.r * 1.7;
+    // 잔상
+    c.fillStyle = 'rgba(255,255,255,.45)';
+    for (let k = 1; k <= 3; k++) c.fillRect(Math.round(x - p.vx * .05 * k), Math.round(y - (p.vy + 72 * tt) * .05 * k), 2, 2);
+    if (p.jeon) {
+      const w = Math.max(2, Math.abs(Math.cos(tt * p.spin)) * r * 2.2);
+      c.fillStyle = '#7a4a1a'; c.fillRect(Math.round(x - w / 2 - 1), Math.round(y - r * .7 - 1), Math.round(w + 2), Math.round(r * 1.4 + 2));
+      c.fillStyle = p.col; c.fillRect(Math.round(x - w / 2), Math.round(y - r * .7), Math.round(w), Math.round(r * 1.4));
+      c.fillStyle = '#5a8a3a'; c.fillRect(Math.round(x - 1), Math.round(y - 1), 2, 1);
+    } else {
+      blob(c, x, y, r + 1, '#2a1a12');
+      blob(c, x, y, r * (.7 + .3 * Math.abs(Math.sin(tt * p.spin + i))), p.col);
+    }
+  });
+}
+// 애니메이션풍 집중선·청색 톤·레터박스
+function drawFlipFx(c, P, cx, cy, fp, time) {
+  const R = Math.max(LW, LH);
+  c.save();
+  c.globalAlpha = .5 * Math.min(1, fp * 6) * (1 - Math.max(0, fp - .85) / .15);
+  c.fillStyle = '#1c120c';
+  // 만화식 집중선: 바깥으로 갈수록 두꺼워지는 쐐기
+  for (let i = 0; i < 44; i++) {
+    const a = i / 44 * Math.PI * 2 + hash(i, 7) * .12, flick = (Math.sin(time * 16 + i * 3) + 1) / 2;
+    const r1 = R * (.38 + .1 * flick), r2 = R, wd = .006 + hash(i, 3) * .012;
+    c.beginPath();
+    c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    c.lineTo(cx + Math.cos(a - wd) * r2, cy + Math.sin(a - wd) * r2);
+    c.lineTo(cx + Math.cos(a + wd) * r2, cy + Math.sin(a + wd) * r2);
+    c.fill();
+  }
+  c.restore();
+  c.fillStyle = `rgba(40,60,130,${.18 * Math.min(1, fp * 4)})`; c.fillRect(0, 0, LW, LH);
+  if (fp > .02 && fp < .3) { c.fillStyle = `rgba(255,255,255,${.6 * (1 - (fp - .02) / .28)})`; c.fillRect(0, 0, LW, LH); }
+  if (fp > .5 && fp < .9) {
+    c.save(); c.translate(cx, cy - 40); c.rotate(-.12); const s = 1 + Math.sin((fp - .5) * 20) * .05; c.scale(s, s);
+    c.font = 'bold 18px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#2a1a12'; c.strokeText('와장창!!', 0, 0); c.fillStyle = '#ffd166'; c.fillText('와장창!!', 0, 0);
+    c.restore();
+  }
+  const bar = Math.round(LH * .1 * Math.min(1, fp * 5));
+  P(0, 0, LW, bar, '#000'); P(0, LH - bar, LW, bar, '#000');
+}
 function buildQuestions() {
   const cat = category();
   let spec = shuffle(Q[cat] || []);
@@ -1431,7 +1718,10 @@ function buildQuestions() {
   }
   spec = spec.slice(0, 4);
   const married = isMarried() ? Q.married.slice() : [];
-  return spec.concat(married, shuffle(Q.general));
+  // 미성년자(10대 학생)에게는 재테크 같은 어른용 질문을 하지 않는다
+  const minor = cat === 'minor';
+  const general = Q.general.filter(g => (minor ? !g.adult : !g.minorOnly));
+  return spec.concat(married, shuffle(general));
 }
 async function startHouse() {
   state.scene = 'house';
@@ -1439,13 +1729,11 @@ async function startHouse() {
   resize();
   $('#hint').hidden = true;
   $('#touch').classList.add('off');
-  $('#food').hidden = false;
-  $('#food').classList.toggle('mini', window.innerWidth < 760);
-  syncFoodToggle();
+  $('#btnFlip').hidden = false;
   keys.clear(); input.x = input.y = 0;
   state.queue = buildQuestions();
   state.qi = 0;
-  updateGoal(); updateFood();
+  updateGoal();
   await wait(700);
   await say(NPC.bigmom, '왔니? 어서 앉아라. 부침개 방금 부쳤다!', [{ label: '잘 먹겠습니다!', value: 'ok' }], { speakerId: 'bigmom' });
   if (state.ended) return;
@@ -1469,33 +1757,45 @@ async function startHouse() {
 async function askQuestion(q) {
   const rel = NPC[q.who];
   const text = state.soft && q.soft ? q.soft : q.text;
-  expose(state.soft ? 8 : 14);
-  if (state.ended) return;
-  const A = ally(), allyId = isMarried() ? 'spouse' : 'cousin';
-  // 스트레스가 높으면 믿을 만한 사람이 먼저 손을 내민다
-  if (state.st.stress >= 60 && state.allyOffers < 1) {
+  // 미혼이면 스트레스가 높을 때 사촌 다온이 먼저 손을 내민다. 기혼은 배우자 성향(spouseReact)이 대신한다
+  if (!isMarried() && state.st.stress >= 60 && state.allyOffers < 1) {
     state.allyOffers++;
-    const offer = isMarried() ? '(하늘이 당신 손등을 톡 친다) 내가 한마디 거들까? 네가 원할 때만.' : '(다온이 눈짓한다) 내가 끼어들어 줄까? 싫으면 가만있을게.';
     state.allyWave = performance.now() / 1000 + 3;
-    const o = await say(A, offer, [{ tag: '🤝 함께 대응', label: '응, 같이 얘기해 줘', value: 'yes' }, { tag: '🙂 고마워', label: '고마워. 이번엔 내가 말해 볼게', value: 'no' }], { speakerId: allyId });
+    const o = await say(NPC.cousin, '(다온이 눈짓한다) 내가 끼어들어 줄까? 싫으면 가만있을게.', [{ tag: '🤝 함께 대응', label: '응, 같이 얘기해 줘', value: 'yes' }, { tag: '🙂 고마워', label: '고마워. 이번엔 내가 말해 볼게', value: 'no' }], { speakerId: 'cousin' });
     if (state.ended) return;
-    if (o.value === 'yes') { await allyHelp(rel, q, true); return; }
+    if (o.value === 'yes') {
+      expose(state.soft ? 8 : 14);
+      if (state.ended) return;
+      await allyHelp(rel, q, true); return;
+    }
     state.support++;
     apply({ cheer: 4 }, '든든함');
   }
-  const help = isMarried() ? '하늘, 같이 얘기해 줄래?' : '(다온에게 눈짓) 다온아, 나 좀…';
-  const c = await say(rel, text, [
-    { tag: '🔀 회피 · 화제 돌리기', label: q.deflect || pick(LINES.deflect), value: 'deflect' },
-    { tag: '🚧 선 긋기', label: pick(LINES.boundary), value: 'boundary' },
-    { tag: '🔁 되묻기', label: q.askback || pick(LINES.askback), value: 'askback' },
-    { tag: '🤝 지원 요청', label: help, value: 'help' },
-    state.restUsed < REST_LIMIT
-      ? { tag: `🌿 잠깐 쉬기 (남은 ${REST_LIMIT - state.restUsed}번)`, label: LINES.rest, value: 'rest' }
-      : { tag: '🌿 잠깐 쉬기 (다 썼어요)', label: '…또 일어나기엔 눈치가 보인다. 꾹 참고 듣는다.', value: 'endure' },
-    { tag: '💥 욱하기', label: pick(LINES.snap), value: 'snap', rude: true },
-  ], { speakerId: q.who, skippable: true });
-  if (state.ended) return;
+  // 부침개를 고르면 대답 대신 먹기만 하고, 잔소리는 이어져 다시 고르게 된다
+  let line = text, c;
+  for (;;) {
+    c = await say(rel, line, [
+      { tag: '🔀 회피 · 화제 돌리기', label: q.deflect || pick(LINES.deflect), value: 'deflect' },
+      { tag: '🚧 선 긋기', label: pick(LINES.boundary), value: 'boundary' },
+      { tag: '🔁 되묻기', label: q.askback || pick(LINES.askback), value: 'askback' },
+      { tag: `🥞 부침개 먹기 (+1kg · 지금 +${state.st.wt}kg)`, label: pick(LINES.jeon), value: 'jeon' },
+      state.restUsed < REST_LIMIT
+        ? { tag: `🌿 잠깐 쉬기 (남은 ${REST_LIMIT - state.restUsed}번)`, label: LINES.rest, value: 'rest' }
+        : { tag: '🌿 잠깐 쉬기 (다 썼어요)', label: '…또 일어나기엔 눈치가 보인다. 꾹 참고 듣는다.', value: 'endure' },
+      { tag: '💥 욱하기', label: pick(LINES.snap), value: 'snap', rude: true },
+    ], { speakerId: q.who, skippable: true });
+    if (state.ended) return;
+    if (c.value !== 'jeon') break;
+    await eatJeon();
+    if (state.ended) return;
+    line = pick(LINES.r_jeon);
+  }
   const v = c.value;
+  if (v !== 'skip') {
+    // 부침개가 아닌 대답을 골랐을 때 비로소 질문의 스트레스를 받는다
+    expose(state.soft ? 8 : 14);
+    if (state.ended) return;
+  }
   if (v === 'skip') {
     apply({ stress: -(state.soft ? 5 : 8), hp: state.soft ? 4 : 7 }, '주제 건너뜀');
     if (q.sens && !state.skipFamily) { state.skipFamily = true; $('#optSkipFamily').checked = true; }
@@ -1509,6 +1809,8 @@ async function askQuestion(q) {
     chainNag();
     if (state.ended) return;
     await say(rel, pick(LINES.jab), null, { speakerId: q.who });
+    if (state.ended) return;
+    if (isMarried()) await spouseReact(rel, q);
     return;
   }
   state.count[v]++;
@@ -1530,10 +1832,6 @@ async function askQuestion(q) {
       if (state.ended) return;
       await say(rel, pick(LINES.jab), null, { speakerId: q.who });
     }
-  } else if (v === 'help') {
-    await say(PLAYER(), help);
-    if (state.ended) return;
-    await allyHelp(rel, q, false);
   } else if (v === 'rest') {
     await say(PLAYER(), LINES.rest);
     closeDialog();
@@ -1548,6 +1846,29 @@ async function askQuestion(q) {
     if (state.ended) return;
     await say(rel, pick(LINES.r_snap), null, { speakerId: q.who });
   }
+  if (state.ended) return;
+  if (isMarried() && v !== 'rest') await spouseReact(rel, q);
+}
+// 배우자 성향별 반응: 고구마는 내 대답을 뒤집고, 보통은 대부분 가만히, 사이다는 속 시원하게 편을 든다
+async function spouseReact(rel, q) {
+  const type = setup.spouse || 'normal';
+  if (Math.random() >= SPOUSE_CHANCE[type]) return;
+  if (type === 'goguma') {
+    await say(NPC.spouse, pick(LINES.sp_goguma), null, { speakerId: 'spouse' });
+    if (state.ended) return;
+    apply({ stress: 8, hp: -4, cheer: -3 }, '', { hp: '배우자의 배신', stress: '배우자의 한마디' });
+    if (state.ended) return;
+    await say(rel, pick(LINES.r_goguma), null, { speakerId: q.who });
+  } else if (type === 'cider') {
+    await say(NPC.spouse, pick(LINES.sp_cider), null, { speakerId: 'spouse' });
+    if (state.ended) return;
+    state.support++; state.combo = 0;
+    apply({ stress: -10, hp: 5, cheer: 8 }, '사이다 한 모금!');
+    if (state.ended) return;
+    await say(rel, pick(LINES.r_ally), null, { speakerId: q.who });
+  } else {
+    await say(NPC.spouse, pick(LINES.sp_normal), null, { speakerId: 'spouse' });
+  }
 }
 async function allyHelp(rel, q, offered) {
   const A = ally(), allyId = isMarried() ? 'spouse' : 'cousin';
@@ -1559,58 +1880,64 @@ async function allyHelp(rel, q, offered) {
   apply({ stress: -12, hp: 6, cheer: 10, rep: 1 }, '함께 대응');
   if (state.ended) return;
   const c = await say(rel, pick(LINES.r_ally), [
-    { tag: '🤝 서로 지지하기', label: isMarried() ? '(하늘에게) 고마워, 다음엔 내가 네 편 들게.' : '(다온에게) 고마워, 다음엔 내가 도와줄게!', value: 'thanks' },
+    { tag: '🤝 서로 지지하기', label: isMarried() ? '(우정에게) 고마워, 다음엔 내가 네 편 들게.' : '(다온에게) 고마워, 다음엔 내가 도와줄게!', value: 'thanks' },
     { tag: '🙂 그냥 넘어가기', label: '(고개를 끄덕이고 식사를 이어 간다)', value: 'skip' },
   ], { speakerId: q.who });
   if (state.ended) return;
   if (c.value === 'thanks') { state.support++; apply({ cheer: 5 }, '서로 응원'); }
 }
 
-/* 큰상 음식 */
-const FOOD_COOL = { jeon: .8, water: 10, chat: 12, share: 4, help: 8 };
-function updateFood() {
-  const now = performance.now() / 1000;
-  document.querySelectorAll('#food [data-food]').forEach(b => {
-    const k = b.dataset.food, left = (state.cool[k] || 0) - now;
-    const busy = defense.active || !$('#ovBreath').hidden || state.ended;
-    b.disabled = busy || left > 0 || ((k === 'jeon' || k === 'share') && state.plate <= 0);
-    b.dataset.left = left > 0 ? Math.ceil(left) : '';
-  });
+/* 부침개: 스트레스·평판은 그대로, 한 장에 1kg. 10kg이면 돼지 엔딩 */
+async function eatJeon() {
+  state.count.eat++;
+  state.eatAnim = performance.now() / 1000 + .9;
+  sfx('eat');
+  await wait(600);
+  apply({ wt: 1 }, '고소한 부침개', { wt: '부침개 한 장' });
 }
-async function useFood(k) {
-  if (!state || state.scene !== 'house' || state.ended) return;
-  const now = performance.now() / 1000;
-  if ((state.cool[k] || 0) > now) return;
-  state.cool[k] = now + FOOD_COOL[k];
+
+/* 상 엎기: 두 번 눌러야 엎는다(실수 방지). 슬로모션 연출 뒤 평판 0, 밥상 엔딩 */
+const FLIP_DUR = 5.2;
+function flipPress() {
+  if (!state || state.scene !== 'house' || state.ended || state.flip) return;
+  const b = $('#btnFlip');
+  if (!b.classList.contains('armed')) {
+    b.classList.add('armed'); b.textContent = '😤 진짜 엎어요? 한 번 더!';
+    sfx('warn');
+    clearTimeout(state.flipArm);
+    state.flipArm = setTimeout(() => { b.classList.remove('armed'); b.textContent = '🙃 상 엎기'; }, 2600);
+    return;
+  }
+  clearTimeout(state.flipArm);
+  flipTable();
+}
+async function flipTable() {
   const s = state;
-  if (k === 'jeon') {
-    if (s.plate <= 0) return;
-    s.plate--; s.count.eat++; s.eatAnim = now + .9; sfx('eat');
-    await wait(500);
-    apply({ wt: JEON_GAIN, hp: 2, stress: -2 }, '고소한 부침개', { wt: '부침개 한 장' });
-  } else if (k === 'water') {
-    state.combo = 0; sfx('water'); apply({ hp: 7, stress: -6 }, '물 한 잔');
-  } else if (k === 'chat') {
-    sfx('select');
-    apply({ hp: 4, stress: -5, rep: 2, cheer: 3 }, isMarried() ? '“하늘, 요즘 보는 드라마 뭐야?”' : '“다온아, 요즘 보는 드라마 있어?”');
-  } else if (k === 'share') {
-    if (s.plate <= 0) return;
-    s.plate--; s.count.share++; sfx('dish');
-    apply({ rep: 4, cheer: 2 }, '“큰어머니도 하나 드세요!”');
-  } else if (k === 'help') {
-    s.count.share++; sfx('dish');
-    apply({ rep: 3, hp: -2, stress: -3, cheer: 3 }, '상차림 함께', { hp: '상차림 노동' });
+  $('#btnFlip').hidden = true;
+  // 진행 중이던 대화·방어·숨 고르기를 모두 멈춘다
+  closeDialog();
+  if (defense.active) { defense.active = false; defense.press = null; $('#defense').hidden = true; }
+  clearInterval(breathTimer); $('#ovBreath').hidden = true;
+  toggleSettings(false);
+  // 큰상 위 음식이 사방으로 날아간다(논리 좌표 기준 속도)
+  const tb = seats.table, cx = tb.x + tb.w / 2, cy = tb.y + tb.h / 2;
+  const cols = ['#f0c75a', '#e2b04a', '#f5f0e5', '#a7d08c', '#f4b6c2', '#d7282f', '#8b5a2b', '#ffffff', '#e9c46a'];
+  const parts = [];
+  for (let i = 0; i < 26; i++) {
+    const jeon = i < Math.max(4, PIG_KG - s.st.wt);
+    parts.push({ x: cx + (Math.random() - .5) * tb.w * .8, y: cy + (Math.random() - .5) * tb.h * .6, vx: (Math.random() - .5) * 140, vy: -60 - Math.random() * 90,
+      r: jeon ? 3 : 2 + Math.random() * 2, col: jeon ? (i % 2 ? '#f0c75a' : '#e2b04a') : pick(cols), spin: 2 + Math.random() * 6, jeon });
   }
-  if (s.ended) return;
-  if (s.plate <= 0 && s.st.wt < 100) {
-    s.plate = JEON_PLATE;
-    floatText('큰어머니: “부침개 더 부쳐 왔다!”', '', 3);
-  }
-  updateFood();
-}
-function syncFoodToggle() {
-  const mini = $('#food').classList.contains('mini');
-  $('#foodToggle').setAttribute('aria-expanded', String(!mini));
+  s.flip = { t0: performance.now() / 1000, parts };
+  s.speaker = null;
+  s.st.rep = 0; s.st.stress = 0;
+  updateHUD();
+  sfx('flip');
+  setTrack('ballad');
+  $('#flipFx').hidden = false;
+  await wait(FLIP_DUR * 1000);
+  $('#flipFx').hidden = true;
+  endGame('flip', '…그날, 큰상이 날았다');
 }
 
 /* ================= 머리 위 상태 바 배치 ================= */
@@ -1621,15 +1948,22 @@ function placeHeadbars(anchor) {
   let x = anchor.sx * sc, y = anchor.sy * sc - 6;
   const w = hb.offsetWidth, h = hb.offsetHeight;
   x = clamp(x, w / 2 + 6, sw - w / 2 - 6);
-  let minTop = h + 6;
-  const food = $('#food');
-  if (!food.hidden) minTop = food.offsetTop + food.offsetHeight + h + 6;
+  const minTop = h + 6;
   const d = $('#dialog');
   let maxTop = sh - 6;
   if (!d.hidden) maxTop = d.offsetTop - 6;
   y = clamp(y, minTop, Math.max(minTop, maxTop));
   // 대화창에 가려지면 위쪽 빈 공간으로 올린다
   hb.style.left = x + 'px'; hb.style.top = y + 'px';
+}
+
+// 상 엎기 버튼은 큰상 그림 오른쪽 아래 모서리에 붙어 다닌다
+function placeFlipButton() {
+  const b = $('#btnFlip'), tb = seats.table;
+  if (b.hidden || !tb) return;
+  const sc = stage.clientWidth / LW;
+  b.style.left = Math.round((tb.x + tb.w + 4) * sc) + 'px';
+  b.style.top = Math.round((tb.y + tb.h + 6) * sc) + 'px';
 }
 
 /* ================= 루프 ================= */
@@ -1646,8 +1980,9 @@ function frame(now) {
       anchor = drawVillage(time);
     } else if (state.scene === 'house') {
       anchor = drawHouse(time);
-      updateFood();
+      placeFlipButton();
     }
+    $('#headbars').hidden = !!state.flip;
     if (anchor) placeHeadbars(anchor);
   }
   requestAnimationFrame(frame);
@@ -1677,7 +2012,7 @@ function drawTitleArt() {
   // 인물
   c.save(); c.scale(2, 2);
   drawPerson(c, 48, 66, LOOKS.female, { dir: 'down' });
-  drawPerson(c, 63, 66, LOOKS.neutral, { dir: 'down', wave: true });
+  drawPerson(c, 63, 66, LOOKS.spouse, { dir: 'down', wave: true });
   drawPerson(c, 78, 66, LOOKS.male, { dir: 'down' });
   drawPerson(c, 108, 66, LOOKS.bigmom, { dir: 'left' });
   drawPerson(c, 122, 66, LOOKS.bigdad, { dir: 'left' });
@@ -1691,10 +2026,10 @@ function drawEndArt(key) {
   const W = cv2.width, H = cv2.height;
   const P = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
   const pl = playerLook();
-  const indoor = key === 'rude' || key === 'full' || key === 'jeonking' || key === 'together';
+  const indoor = key === 'rude' || key === 'full' || key === 'flip' || key === 'together';
   if (indoor) {
     P(0, 0, W, 60, '#efe2c4'); for (let i = 0; i < W; i += 40) P(i, 0, 3, 60, '#8b5a2b'); P(0, 60, W, 60, '#e7c37a');
-    P(40, 70, 160, 22, '#a5492a'); P(40, 70, 160, 2, '#c8643c'); P(46, 92, 6, 10, '#6b2a14'); P(188, 92, 6, 10, '#6b2a14');
+    if (key !== 'flip') { P(40, 70, 160, 22, '#a5492a'); P(40, 70, 160, 2, '#c8643c'); P(46, 92, 6, 10, '#6b2a14'); P(188, 92, 6, 10, '#6b2a14'); }
   } else {
     sky(c, W, H, '#2a2450', '#7a5a8a'); moon(c, 190, 30, 16);
     P(0, 90, W, 30, '#5a6b3a'); P(0, 98, W, 22, '#dcbc80');
@@ -1719,10 +2054,24 @@ function drawEndArt(key) {
     return;
   }
   if (key === 'full') {
-    drawPerson(c, 60, 58, pl, { dir: 'down', seated: true, belly: true });
+    drawPerson(c, 46, 58, pl, { dir: 'down', seated: true, belly: true });
     c.restore();
     [70, 120, 170].forEach(x => { blob(c, x, 80, 9, '#fff'); blob(c, x, 80, 7, '#f3eee2'); });
-    c.fillStyle = '#7a3b1c'; c.font = 'bold 11px sans-serif'; c.fillText('통통 ♪', 140, 50);
+    // 옆에 앉은 아기 돼지
+    blob(c, 150, 74, 14, '#f4a6b8'); blob(c, 162, 66, 9, '#f7b8c6'); P(156, 56, 4, 5, '#e98aa2'); P(165, 55, 4, 5, '#e98aa2');
+    blob(c, 168, 68, 4, '#e98aa2'); P(166, 67, 1, 2, '#7a3b4a'); P(169, 67, 1, 2, '#7a3b4a'); P(159, 63, 2, 2, '#2a1a12');
+    P(140, 86, 3, 4, '#e98aa2'); P(156, 86, 3, 4, '#e98aa2');
+    c.fillStyle = '#7a3b1c'; c.font = 'bold 11px sans-serif'; c.fillText(`꿀꿀 ♪ +${PIG_KG}kg`, 120, 30);
+    return;
+  }
+  if (key === 'flip') {
+    // 뒤집혀 다리가 하늘로 향한 큰상과 흩어진 음식, 두 손 든 친척들
+    ['bigmom', 'bigdad', 'aunt'].forEach((id, i) => drawPerson(c, 30 + i * 26, 34, NPC[id].look, { dir: 'down', seated: true, wave: true, waveR: true }));
+    drawPerson(c, 60, 58, pl, { dir: 'up', wave: true, waveR: true });
+    c.restore();
+    P(50, 84, 140, 14, '#7d3318'); P(50, 84, 140, 2, '#5e2610'); P(56, 70, 6, 14, '#6b2a14'); P(178, 70, 6, 14, '#6b2a14');
+    [[30, 104, '#f0c75a'], [212, 100, '#e2b04a'], [24, 92, '#a7d08c'], [220, 112, '#f4b6c2'], [150, 108, '#f5f0e5'], [96, 110, '#d7282f'], [200, 76, '#e9c46a']].forEach(([x, y, col]) => blob(c, x, y, 4, col));
+    c.fillStyle = '#e0464f'; c.font = 'bold 14px sans-serif'; ['!!', '?!', '!!'].forEach((t, i) => c.fillText(t, 50 + i * 52, 18));
     return;
   }
   if (key === 'together') {
@@ -1730,14 +2079,6 @@ function drawEndArt(key) {
     drawPerson(c, 68, 58, isMarried() ? LOOKS.spouse : LOOKS.cousin, { dir: 'down', seated: true, wave: true });
     c.restore();
     c.fillStyle = '#e0464f'; c.font = '14px sans-serif'; c.fillText('♥', 114, 40); c.fillText('♥', 150, 30);
-    return;
-  }
-  if (key === 'jeonking') {
-    drawPerson(c, 60, 58, pl, { dir: 'down', seated: true, wave: true, waveR: true });
-    ['bigmom', 'uncle'].forEach((id, i) => drawPerson(c, 30 + i * 60, 58, NPC[id].look, { dir: i ? 'left' : 'right', seated: true }));
-    c.restore();
-    blob(c, 120, 50, 12, '#fff'); for (let i = 0; i < 5; i++) blob(c, 116 + i * 2, 48 - i, 6, i % 2 ? '#e2b04a' : '#f0c75a');
-    c.fillStyle = '#e9b53f'; c.font = 'bold 12px sans-serif'; c.fillText('✦ 부침개 대장 ✦', 72, 22);
     return;
   }
   // peace
@@ -1762,7 +2103,10 @@ $('#btnSetupBack').addEventListener('click', () => { if (stepIdx === 0) { show('
 $('#btnMute').addEventListener('click', () => setMuted(!muted));
 $('#btnSettings').addEventListener('click', () => toggleSettings(true));
 $('#btnSettingsClose').addEventListener('click', () => toggleSettings(false));
-$('#btnToTitle').addEventListener('click', () => { toggleSettings(false); closeDialog(); if (state) { state.ended = true; state.scene = 'title'; } show('scrTitle'); });
+$('#btnToTitle').addEventListener('click', () => { toggleSettings(false); closeDialog(); $('#btnFlip').hidden = true; if (state) { state.ended = true; state.scene = 'title'; } setTrack('main'); show('scrTitle'); });
+$('#btnBgm').addEventListener('click', () => setBgm(!bgmOn));
+$('#btnBgmHud').addEventListener('click', () => setBgm(!bgmOn));
+$('#btnFlip').addEventListener('click', flipPress);
 $('#optCaption').addEventListener('change', e => { opts.caption = e.target.checked; if (!opts.caption) $('#caption').hidden = true; });
 $('#optDefense').addEventListener('change', e => { opts.defense = e.target.checked; });
 $('#optSoft').addEventListener('change', e => { setup.soft = e.target.checked; if (state) state.soft = e.target.checked; });
@@ -1770,14 +2114,13 @@ $('#optSkipFamily').addEventListener('change', e => { setup.skipFamily = e.targe
 $('#btnBreathDone').addEventListener('keydown', e => e.stopPropagation());
 $('#btnDefend').addEventListener('click', () => defense.press && defense.press());
 $('#btnSkipTopic').addEventListener('click', () => { if (dlg.skip) { finishTyping(); dlg.skip(); } });
-$('#foodToggle').addEventListener('click', () => { $('#food').classList.toggle('mini'); syncFoodToggle(); });
-document.querySelectorAll('#food [data-food]').forEach(b => b.addEventListener('click', () => useFood(b.dataset.food)));
 $('#btnRetry').addEventListener('click', () => startGame());
-$('#btnReSetup').addEventListener('click', () => { stepIdx = 0; renderStep(); show('scrSetup'); });
+$('#btnReSetup').addEventListener('click', () => { stepIdx = 0; renderStep(); setTrack('main'); show('scrSetup'); });
 window.addEventListener('resize', () => { if (!$('#scrGame').hidden) resize(); });
 
 renderSources();
 setMuted(muted);
+setBgm(bgmOn);
 drawTitleArt();
 requestAnimationFrame(frame);
 })();
