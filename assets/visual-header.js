@@ -4,8 +4,11 @@
   const theme=script?.dataset.headerTheme==="dark"?"dark":"light";
   const sectionHref=script?.dataset.sectionHref||"";
   const current=script?.dataset.current||"";
+  const homeHref=script?.dataset.homeHref||"https://visual.newsis.com/";
+  const latestHref=new URL("#latest",new URL(homeHref,document.baseURI)).href;
+  const updatesHref=script?.dataset.updatesHref;
   const labels={latest:"최신 기사",editshop:"편집#",newsystem:"뉴시스템",mapguide:"알아볼지도",goodeasy:"굳이구지",onepoint:"닿소리 홀소리",arcade:"충무로딩",calculator:"계산대로",newsmap:"여기뉴스"};
-  const links={latest:"https://visual.newsis.com/#latest",editshop:"https://visual.newsis.com/editshop/",newsystem:"https://visual.newsis.com/newsystem/",mapguide:"https://visual.newsis.com/bukang/",onepoint:"https://visual.newsis.com/onepoint/",arcade:"https://visual.newsis.com/arcade/",goodeasy:"https://visual.newsis.com/goodeasy/",calculator:"https://visual.newsis.com/calculator/index.html",newsmap:"https://visual.newsis.com/newsmap/"};
+  const links={latest:latestHref,editshop:"https://visual.newsis.com/editshop/",newsystem:"https://visual.newsis.com/newsystem/",mapguide:"https://visual.newsis.com/bukang/",onepoint:"https://visual.newsis.com/onepoint/",arcade:"https://visual.newsis.com/arcade/",goodeasy:"https://visual.newsis.com/goodeasy/",calculator:"https://visual.newsis.com/calculator/index.html",newsmap:"https://visual.newsis.com/newsmap/"};
   const icons={goodeasy:new URL("menu-icon-goodeasy.svg",script.src).href,onepoint:new URL("menu-icon-onepoint.png",script.src).href,arcade:"https://visual.newsis.com/assets/menu-icon-arcade.png",calculator:"https://visual.newsis.com/assets/menu-icon-calculator.png",newsmap:new URL("menu-icon-here-news.svg",script.src).href};
   const start=()=>{
     const old=document.querySelector("body > header.masthead,body > header.topbar,body > header.visual-head");
@@ -16,7 +19,15 @@
     header.dataset.theme=theme;
     const sectionIcon=icons[current]?`<img class="vnh-icon${current==='goodeasy'?' vnh-lab-icon':''}" src="${icons[current]}" alt="">`:"";
     const sectionNode=sectionHref?`<a class="vnh-section" href="${sectionHref}">${sectionIcon}${section}</a>`:`<span class="vnh-section">${sectionIcon}${section}</span>`;
-    header.innerHTML=`<a class="vnh-brand" href="https://visual.newsis.com/">VISUAL NEWSIS</a><a class="vnh-newsis" href="https://www.newsis.com/" aria-label="뉴시스 홈페이지"><img src="https://visual.newsis.com/assets/logo2024.png" alt="NEWSIS"></a><div class="vnh-right">${sectionNode}<button class="vnh-toggle" type="button" aria-label="전체 메뉴 열기" aria-expanded="false" aria-controls="vnh-menu"><span class="vnh-toggle-lines" aria-hidden="true"></span></button></div>`;
+    header.innerHTML=`<a class="vnh-brand" href="${homeHref}">VISUAL NEWSIS</a><a class="vnh-newsis" href="https://www.newsis.com/" aria-label="뉴시스 홈페이지"><img src="https://visual.newsis.com/assets/logo2024.png" alt="NEWSIS"></a><div class="vnh-right">${sectionNode}<button class="vnh-toggle" type="button" aria-label="전체 메뉴 열기" aria-expanded="false" aria-controls="vnh-menu"><span class="vnh-toggle-lines" aria-hidden="true"></span></button></div>`;
+    if(updatesHref){
+      const updates=document.createElement("a");
+      updates.className="vnh-updates";
+      updates.href=updatesHref;
+      updates.textContent="새 소식 받기";
+      header.classList.add("vnh-has-updates");
+      header.querySelector(".vnh-right").prepend(updates);
+    }
     const overlay=document.createElement("div");
     overlay.className="vnh-overlay";
     overlay.id="vnh-menu";
