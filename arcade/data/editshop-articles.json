@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T22:49:50+00:00",
+  "updatedAt": "2026-12-02T21:45:25+00:00",
   "source": "VISUAL NEWSIS editshop landing page",
   "articles": [
     {
@@ -210,6 +210,16 @@
       "description": "서울 이촌동 두 단지는 최고 39층으로 다시 지어도 네 가구가 줄어든다. 층수는 오르는데 집은 왜 줄어들까.",
       "image": "https://visual.newsis.com/old-house-new-house/presale-hero.jpg",
       "url": "https://visual.newsis.com/old-house-new-house/",
+      "profile": "center"
+    },
+    {
+      "id": "december-3",
+      "issue": "편집#022",
+      "label": "12·3 비상계엄 / 첫 국민주권의 날",
+      "title": "대한민국 주권의 날",
+      "description": "2024년 12월 3일 밤, 시민들은 국회 정문 앞에 모였다. 이튿날 새벽 본회의장 전광판에는 찬성 190표가 떴다.",
+      "image": "https://visual.newsis.com/december-3/assets/thumbnail-360x240.jpg?v=photo",
+      "url": "https://visual.newsis.com/december-3/",
       "profile": "center"
     }
   ]
