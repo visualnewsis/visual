@@ -2,11 +2,19 @@
   const script=document.currentScript;
   const section=script?.dataset.section||"최신 기사";
   const theme=script?.dataset.headerTheme==="dark"?"dark":"light";
-  const sectionHref=script?.dataset.sectionHref||"";
+  const siteRoot=new URL("../",script.src);
+  const siteUrl=path=>new URL(path,siteRoot).href;
+  const configuredSectionHref=script?.dataset.sectionHref||"";
+  const liveSite="https://visual.newsis.com/";
+  const resolveSiteHref=href=>href.startsWith(liveSite)?siteUrl(href.slice(liveSite.length)):href;
+  const sectionHref=resolveSiteHref(configuredSectionHref);
   const current=script?.dataset.current||"";
+  const homeHref=script?.dataset.homeHref||siteRoot.href;
+  const latestHref=new URL("#latest",new URL(homeHref,document.baseURI)).href;
+  const updatesHref=siteUrl("subscribe/#new-content-email");
   const labels={latest:"최신 기사",editshop:"편집#",newsystem:"뉴시스템",mapguide:"알아볼지도",goodeasy:"굳이구지",onepoint:"닿소리 홀소리",arcade:"충무로딩",calculator:"계산대로",newsmap:"여기뉴스"};
-  const links={latest:"https://visual.newsis.com/#latest",editshop:"https://visual.newsis.com/editshop/",newsystem:"https://visual.newsis.com/newsystem/",mapguide:"https://visual.newsis.com/bukang/",onepoint:"https://visual.newsis.com/onepoint/",arcade:"https://visual.newsis.com/arcade/",goodeasy:"https://visual.newsis.com/goodeasy/",calculator:"https://visual.newsis.com/calculator/index.html",newsmap:"https://visual.newsis.com/newsmap/"};
-  const icons={goodeasy:new URL("menu-icon-goodeasy.svg",script.src).href,onepoint:new URL("menu-icon-onepoint.png",script.src).href,arcade:"https://visual.newsis.com/assets/menu-icon-arcade.png",calculator:"https://visual.newsis.com/assets/menu-icon-calculator.png",newsmap:new URL("menu-icon-here-news.svg",script.src).href};
+  const links={latest:latestHref,editshop:"https://visual.newsis.com/editshop/",newsystem:"https://visual.newsis.com/newsystem/",mapguide:"https://visual.newsis.com/bukang/",onepoint:"https://visual.newsis.com/onepoint/",arcade:"https://visual.newsis.com/arcade/",goodeasy:"https://visual.newsis.com/goodeasy/",calculator:"https://visual.newsis.com/calculator/index.html",newsmap:"https://visual.newsis.com/newsmap/"};
+  const icons={goodeasy:new URL("menu-icon-goodeasy.svg",script.src).href,onepoint:new URL("menu-icon-onepoint.png",script.src).href,arcade:siteUrl("assets/menu-icon-arcade.png"),calculator:siteUrl("assets/menu-icon-calculator.png"),newsmap:new URL("menu-icon-here-news.svg",script.src).href};
   const start=()=>{
     const old=document.querySelector("body > header.masthead,body > header.topbar,body > header.visual-head");
     if(old) old.remove();
@@ -16,7 +24,14 @@
     header.dataset.theme=theme;
     const sectionIcon=icons[current]?`<img class="vnh-icon${current==='goodeasy'?' vnh-lab-icon':''}" src="${icons[current]}" alt="">`:"";
     const sectionNode=sectionHref?`<a class="vnh-section" href="${sectionHref}">${sectionIcon}${section}</a>`:`<span class="vnh-section">${sectionIcon}${section}</span>`;
-    header.innerHTML=`<a class="vnh-brand" href="https://visual.newsis.com/">VISUAL NEWSIS</a><a class="vnh-newsis" href="https://www.newsis.com/" aria-label="뉴시스 홈페이지"><img src="https://visual.newsis.com/assets/logo2024.png" alt="NEWSIS"></a><div class="vnh-right">${sectionNode}<button class="vnh-toggle" type="button" aria-label="전체 메뉴 열기" aria-expanded="false" aria-controls="vnh-menu"><span class="vnh-toggle-lines" aria-hidden="true"></span></button></div>`;
+    header.innerHTML=`<a class="vnh-brand" href="${homeHref}">VISUAL NEWSIS</a><a class="vnh-newsis" href="https://www.newsis.com/" aria-label="뉴시스 홈페이지"><img src="${siteUrl("assets/logo2024.png")}" alt="NEWSIS"></a><div class="vnh-right">${sectionNode}<button class="vnh-toggle" type="button" aria-label="전체 메뉴 열기" aria-expanded="false" aria-controls="vnh-menu"><span class="vnh-toggle-lines" aria-hidden="true"></span></button></div>`;
+    if(script.dataset.hideUpdates!=="true"){
+      const updates=document.createElement("a");
+      updates.className="vnh-updates";
+      updates.href=updatesHref;
+      updates.textContent="새 소식 받기";
+      header.querySelector(".vnh-right").prepend(updates);
+    }
     const overlay=document.createElement("div");
     overlay.className="vnh-overlay";
     overlay.id="vnh-menu";
@@ -27,7 +42,7 @@
     const navItems=Object.keys(labels).map(key=>{
       const icon=icons[key]?`<img class="vnh-nav-icon${key==='onepoint'?' vnh-character-icon':key==='goodeasy'?' vnh-lab-icon':''}" src="${icons[key]}" alt="">`:"";
       if(!links[key]) return `<span class="vnh-nav-disabled" aria-disabled="true">${icon}${labels[key]}</span>`;
-      return `<a${key==='newsmap'?' class="vnh-map-entry"':''} href="${links[key]}"${current===key?' aria-current="page"':''}>${icon}${labels[key]}</a>`;
+      return `<a${key==='newsmap'?' class="vnh-map-entry"':''} href="${resolveSiteHref(links[key])}"${current===key?' aria-current="page"':''}>${icon}${labels[key]}</a>`;
     }).join("");
     overlay.innerHTML=`<div class="vnh-panel" role="dialog" aria-modal="true" aria-label="VISUAL NEWSIS 전체 메뉴"><nav class="vnh-nav">${navItems}</nav></div>`;
     document.body.prepend(overlay);

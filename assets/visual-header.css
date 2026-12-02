@@ -39,3 +39,13 @@ body.vnh-ready{padding-top:calc(64px + env(safe-area-inset-top,0px))!important}
 @media(min-width:521px) and (max-width:900px){.vnh-nav{gap:18px}.vnh-nav a{font-size:12px}}@media(max-width:520px){.vnh-nav .vnh-map-entry{margin-inline-start:8px}}
 
 .vnh-nav-icon.vnh-lab-icon,.vnh-icon.vnh-lab-icon{height:20px;width:16px;object-fit:contain}
+
+.vnh-header a.vnh-updates{display:inline-flex;align-items:center;min-height:29px;padding:0 10px;border:1px solid #84e1d4;border-radius:5px;color:#075447;background:#bcece4;font-size:12px;font-weight:800;letter-spacing:-.025em;line-height:1}
+.vnh-header[data-theme="dark"] a.vnh-updates{color:#9cebe0;background:rgba(100,221,203,.11);border-color:rgba(156,235,224,.55)}
+.vnh-header a.vnh-updates:hover{color:#102c25;background:#a9eee4}
+.vnh-header a.vnh-updates:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:600px){
+  .vnh-header a.vnh-updates{position:absolute;top:100%;inset-inline-end:8px;min-height:17px;padding:0 6px;border-top:0;border-radius:0 0 4px 4px;font-size:10px}
+  .vnh-header[data-theme="dark"] a.vnh-updates{background:#10201f}
+  .vnh-header[data-theme="dark"] a.vnh-updates:hover,.vnh-header[data-theme="dark"] a.vnh-updates:focus-visible{color:#bcece4;border-color:#bcece4}
+}
