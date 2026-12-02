@@ -5,13 +5,17 @@ import json,sys,re
 import xml.etree.ElementTree as ET
 root=Path(sys.argv[1]); base=root/'goodeasy'
 class Page(HTMLParser):
- def __init__(self):super().__init__();self.ids=[];self.refs=[];self.ld=False;self.json=[];self.blocks=[]
+ def __init__(self):super().__init__();self.ids=[];self.refs=[];self.ld=False;self.json=[];self.blocks=[];self.featured=None;self.chapters=[]
  def handle_starttag(self,tag,attrs):
   a=dict(attrs)
   if a.get('id'):self.ids.append(a['id'])
   if tag in ['script','img','link','a','use']:
    r=a.get('src') or a.get('data-gd-src') or a.get('href')
    if r:self.refs.append(r)
+  if tag=='a' and a.get('href'):
+   classes=set(a.get('class','').split())
+   if 'hero-next' in classes:self.featured=urlsplit(a['href'])
+   if {'chapter-card','is-live'} <= classes:self.chapters.append(urlsplit(a['href']).path)
   if tag=='script' and a.get('type')=='application/ld+json':self.ld=True;self.json=[]
  def handle_data(self,s):
   if self.ld:self.json.append(s)
@@ -21,6 +25,12 @@ pages=[base/'index.html',*base.glob('*/index.html')];errors=[]
 for p in pages:
  s=p.read_text(encoding='utf8');h=Page();h.feed(s)
  if len(h.ids)!=len(set(h.ids)):errors.append(str(p)+' duplicate IDs')
+ if p==base/'index.html':
+  latest = h.chapters[-1] if h.chapters else None
+  featured = h.featured.path if h.featured else None
+  piano_pinned = latest == 'espresso-machine/' and featured == 'piano/'
+  if not latest or not h.featured or h.featured.fragment != 'opening-quote' or (featured != latest and not piano_pinned):
+   errors.append(f'{p}: feature the latest published chapter at #opening-quote ({latest})')
  if p.parent.name!='review':
   if len(h.blocks)!=1:errors.append(str(p)+' JSON-LD count')
   if s.count("gtag('config','G-6BKMWE02W5')")!=1:errors.append(str(p)+' GA config count')

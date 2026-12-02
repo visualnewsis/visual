@@ -12,6 +12,7 @@
 /* Frame the original episode artwork within the narrow chapter cards. */
 .chapter-art.art-sewing{background-size:cover;background-position:28% center}
 .chapter-art.art-gramophone{background-size:cover;background-position:25% center}
+.chapter-art.art-projector,.chapter-art.art-espresso{background-size:cover;background-position:48% center}
 @media(min-width:1400px){.chapter-card{height:355px}.chapter-top,.chapter-copy{left:20px;right:20px}}
 @media(max-width:960px){.chapter-cards{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:clamp(175px,36vw,230px);overflow-x:auto;overflow-y:hidden;gap:14px;padding:4px 4px 12px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#677361 #1b211a}.chapter-card{height:315px;scroll-snap-align:start}.chapter-copy h3{font-size:22px}.chapter-top{font-size:9px}.chapter-note{margin-top:12px}}
 @media(max-width:650px){.chapter-cards{grid-auto-columns:clamp(175px,55vw,215px);gap:12px}.chapter-card{height:310px}.chapter-copy h3{font-size:21px}.chapter-top,.chapter-copy{left:15px;right:15px}.chapter-note{font-size:9px}}
