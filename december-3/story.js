@@ -105,17 +105,27 @@ function initOpeningScenes() {
   function showSceneLight() {
     frame.classList.remove('tracking');
   }
+  function lightAt(event) {
+    const rect = frame.getBoundingClientRect();
+    cursorLight.setAttribute('cx', (event.clientX - rect.left) / rect.width * 600);
+    cursorLight.setAttribute('cy', (event.clientY - rect.top) / rect.height * 400);
+    frame.classList.add('tracking');
+  }
+  frame.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch') return;
+    if (event.isPrimary) lightAt(event);
+    else showSceneLight();
+  }, {passive:true});
   frame.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
     if (event.clientX === lastX && event.clientY === lastY) return;
     lastX = event.clientX;
     lastY = event.clientY;
-    const rect = frame.getBoundingClientRect();
-    cursorLight.setAttribute('cx', (lastX - rect.left) / rect.width * 600);
-    cursorLight.setAttribute('cy', (lastY - rect.top) / rect.height * 400);
-    frame.classList.add('tracking');
+    lightAt(event);
   });
-  frame.addEventListener('pointerleave', () => {
+  frame.addEventListener('pointerleave', event => {
+    // A tap ends with pointerleave too. Keep its light until the next tap or scroll.
+    if (event.pointerType === 'touch') return;
     lastX = lastY = undefined;
     showSceneLight();
   });
