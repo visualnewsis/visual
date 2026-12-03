@@ -99,10 +99,7 @@ if (chapters.length) {
 function initOpeningScenes() {
   const opening = document.querySelector('.opening');
   const pin = opening.querySelector('.opening-pin');
-  const scenes = [...opening.querySelectorAll('.field[data-date]')];
-  if (!scenes.length) return;
-  const place = opening.querySelector('.dateline');
-  const date = opening.querySelector('.opening-top time');
+  const frame = opening.querySelector('.field-image');
   const choices = [...opening.querySelectorAll('[data-focus]')];
   const guide = opening.querySelector('.field-guide');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -113,9 +110,11 @@ function initOpeningScenes() {
       observer.disconnect();
       opening.classList.replace('awaiting-photo', 'photo-in-view');
     }, {threshold: .35});
-    observer.observe(opening.querySelector('.opening-layout'));
+    observer.observe(frame);
   }
   let chosen = null;
+  const focusNote = opening.querySelector('.field-note');
+  const notes = ['시민들이 경찰을 향해 휴대전화를 들고 있다.', '형광색 제복을 입은 경찰들이 정문 앞에 서 있다.', '경찰 양쪽에 사람들이 모여 있다.'];
   let lastStage = -1;
   let previousScrollStage;
   let pending = false;
@@ -126,20 +125,18 @@ function initOpeningScenes() {
     const header = document.querySelector('.vnh-header')?.offsetHeight || 64;
     const position = distance > 1 ? (header - opening.getBoundingClientRect().top) / distance : 0;
     const p = Math.min(1, Math.max(0, position));
-    const scrollStage = reduced.matches || distance < 2 ? 0 : p < .34 ? 0 : p < .78 ? 1 : 2;
+    const scrollStage = reduced.matches || distance < 2 ? 0 : p < .34 ? 0 : p < .72 ? 1 : 2;
     if (previousScrollStage !== scrollStage) chosen = null;
     previousScrollStage = scrollStage;
     const stage = chosen ?? scrollStage;
     if (stage !== lastStage) {
-      scenes.forEach((scene, index) => { scene.hidden = index !== stage; });
-      const scene = scenes[stage];
-      place.textContent = '서울 여의도 · ' + scene.dataset.openingPlace;
-      date.dateTime = scene.dataset.date;
-      date.textContent = scene.dataset.date.replaceAll('-', '. ') + '.';
+      frame.dataset.spot = stage;
+      focusNote.querySelector('.focus-count').textContent = '0' + (stage + 1) + ' / 03';
+      focusNote.querySelector('.focus-copy').textContent = notes[stage];
       choices.forEach((button, index) => button.setAttribute('aria-pressed', String(index === stage)));
       lastStage = stage;
     }
-    guide.lastChild.textContent = reduced.matches || distance < 2 ? ' 현장 사진 선택' : ' 스크롤해 현장 사진 보기';
+    guide.lastChild.textContent = reduced.matches || distance < 2 ? ' 버튼으로 비춰 보기' : ' 스크롤해 사진 비춰 보기';
   }
   function queueDraw() {
     if (pending) return;
@@ -147,7 +144,7 @@ function initOpeningScenes() {
     requestAnimationFrame(draw);
   }
   opening.classList.add('lit');
-  guide.hidden = false;
+  guide.hidden = focusNote.hidden = false;
   opening.querySelector('.field-controls').hidden = false;
   choices.forEach((button, i) => button.addEventListener('click', () => { chosen = i; draw(); }));
   addEventListener('scroll', queueDraw, {passive:true});

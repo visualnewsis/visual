@@ -215,9 +215,22 @@ h1{font-size:clamp(4.25rem,8.6vw,9.2rem);font-weight:850;line-height:1.01;letter
  .field-foot{align-items:flex-start;flex-direction:column;gap:8px}.field-controls button{min-height:44px;padding:6px 13px}
  .vote-count,.ann-spread{grid-template-columns:1fr}.vote-count{gap:20px}.dot-board{gap:3px}.placard{width:100%;margin-top:25px}.ann-spread{gap:21px}
 }
-@media(max-height:720px) and (max-width:760px){.opening.lit{min-height:0}.opening.lit .opening-pin{position:static;min-height:0}}
+
 @media print{.opening.lit{min-height:0}.opening.lit .opening-pin{position:static;min-height:0}.field-foot,.skip-scene{display:none}}
 .field-image{width:100%}
+.field-light{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.field-image[data-spot] .field-light{display:block}
+.field-light circle{transform-origin:0 0}
+.beam-primary{transform:translate(99px,130px) scale(100,82)}
+.beam-secondary{opacity:0;transform:translate(482px,163px) scale(108,96)}
+[data-spot="1"] .beam-primary{transform:translate(295px,187px) scale(151,110)}
+[data-spot="2"] .beam-primary{transform:translate(85px,151px) scale(114,104)}
+[data-spot="2"] .beam-secondary{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+ .field-light circle{transition:transform .45s ease-in-out,opacity .4s ease-out}
+}
+@media print{.field-image[data-spot] .field-light{display:none}}
+
 .field-note{display:flex;align-items:baseline;gap:14px;margin-top:11px;font-size:clamp(.92rem,1.25vw,1.08rem);line-height:1.5}
 .focus-count{white-space:nowrap;font: .72rem ui-monospace,monospace;letter-spacing:.06em;color:#efc488}
 .field figcaption{text-align:left;padding-top:5px}
