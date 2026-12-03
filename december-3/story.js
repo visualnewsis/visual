@@ -100,6 +100,27 @@ function initOpeningScenes() {
   const opening = document.querySelector('.opening');
   const pin = opening.querySelector('.opening-pin');
   const frame = opening.querySelector('.field-image');
+  const cursorLight = frame.querySelector('.beam-cursor');
+  let lastX, lastY;
+  function showSceneLight() {
+    frame.classList.remove('tracking');
+  }
+  frame.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+    if (event.clientX === lastX && event.clientY === lastY) return;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    const rect = frame.getBoundingClientRect();
+    cursorLight.setAttribute('cx', (lastX - rect.left) / rect.width * 600);
+    cursorLight.setAttribute('cy', (lastY - rect.top) / rect.height * 400);
+    frame.classList.add('tracking');
+  });
+  frame.addEventListener('pointerleave', () => {
+    lastX = lastY = undefined;
+    showSceneLight();
+  });
+  frame.addEventListener('pointercancel', showSceneLight);
+
   const choices = [...opening.querySelectorAll('[data-focus]')];
   const guide = opening.querySelector('.field-guide');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -146,8 +167,15 @@ function initOpeningScenes() {
   opening.classList.add('lit');
   guide.hidden = focusNote.hidden = false;
   opening.querySelector('.field-controls').hidden = false;
-  choices.forEach((button, i) => button.addEventListener('click', () => { chosen = i; draw(); }));
-  addEventListener('scroll', queueDraw, {passive:true});
+  choices.forEach((button, i) => button.addEventListener('click', () => {
+    showSceneLight();
+    chosen = i;
+    draw();
+  }));
+  addEventListener('scroll', () => {
+    showSceneLight();
+    queueDraw();
+  }, {passive:true});
   addEventListener('resize', queueDraw);
   reduced.addEventListener('change', queueDraw);
   draw();

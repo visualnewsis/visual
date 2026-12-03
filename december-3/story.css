@@ -226,6 +226,9 @@ h1{font-size:clamp(4.25rem,8.6vw,9.2rem);font-weight:850;line-height:1.01;letter
 [data-spot="1"] .beam-primary{transform:translate(295px,187px) scale(151,110)}
 [data-spot="2"] .beam-primary{transform:translate(85px,151px) scale(114,104)}
 [data-spot="2"] .beam-secondary{opacity:1}
+.beam-cursor{opacity:0}
+.field-image.tracking .beam-primary,.field-image.tracking .beam-secondary{opacity:0}
+.field-image.tracking .beam-cursor{opacity:1}
 @media(prefers-reduced-motion:no-preference){
  .field-light circle{transition:transform .45s ease-in-out,opacity .4s ease-out}
 }
