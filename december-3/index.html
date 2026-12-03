@@ -53,7 +53,7 @@
       document.head.append(tag);
     }
   </script>
-<script defer src="story.js"></script>
+<script defer src="story.js?v=opening-photos-1"></script>
 <link rel="stylesheet" href="../assets/editshop-brand-banner.css?v=959bada686cc">
 <style data-editshop-brand-banner-fallback>
 @font-face{font-family:'Editshop Banner';src:url('../assets/fonts/editshop-banner-noto-sans-kr.woff2?v=556ee990adaa') format('woff2');font-weight:100 900;font-display:swap}
@@ -86,9 +86,20 @@
  <div class="opening-pin">
   <div class="opening-top"><p>편집# · 12·3국민주권의 날</p><time datetime="2024-12-03">2024. 12. 03.</time></div>
   <div class="opening-layout">
-   <figure class="field"><div class="field-image"><img src="assets/gate-night-1280.webp" srcset="assets/gate-night-640.webp 640w, assets/gate-night-1280.webp 1280w, assets/gate-night-2000.webp 2000w" sizes="(max-width: 760px) 100vw, 75vw" fetchpriority="high" width="6000" height="4000" alt="국회 정문에서 사람들이 휴대전화로 경찰의 출입 통제 현장을 촬영한다."></div>
-    <div class="field-note" hidden><span class="focus-count" aria-hidden="true"></span><span class="focus-copy"></span></div>
+   <figure class="field" id="opening-photo-1" data-opening-place="국회 정문" data-date="2024-12-03">
+    <div class="field-image"><img src="assets/gate-night-1280.webp" srcset="assets/gate-night-640.webp 640w, assets/gate-night-1280.webp 1280w, assets/gate-night-2000.webp 2000w" sizes="(max-width: 760px) 100vw, 75vw" width="6000" height="4000" fetchpriority="high" alt="시민들이 휴대전화를 들어 정문 앞 경찰을 촬영하고 있다."></div>
+    <div class="field-note"><span class="focus-count" aria-hidden="true">01 / 03</span><span class="focus-copy">시민들이 휴대전화를 들어 정문 앞 경찰을 촬영하고 있다.</span></div>
     <figcaption>2024년 12월 3일 밤 국회 정문 앞. <cite>뉴시스 조성봉 기자</cite> <a href="https://www.newsis.com/view/NISI20241203_0020616590">사진기사</a></figcaption>
+   </figure>
+   <figure class="field" id="opening-photo-2" data-opening-place="본청 출입문" data-date="2024-12-04" hidden>
+    <div class="field-image"><img src="assets/sofa-1280.webp" srcset="assets/sofa-640.webp 640w, assets/sofa-1280.webp 1280w, assets/sofa-2000.webp 2000w" sizes="(max-width: 760px) 100vw, 75vw" width="6000" height="4000" loading="lazy" alt="보좌진이 긴 소파를 들어 유리문 앞으로 옮기고 있다."></div>
+    <div class="field-note"><span class="focus-count" aria-hidden="true">02 / 03</span><span class="focus-copy">보좌진이 긴 소파를 들어 유리문 앞으로 옮기고 있다.</span></div>
+    <figcaption>2024년 12월 4일 새벽 국회 본청. <cite>뉴시스 조성봉 기자</cite> <a href="https://www.newsis.com/view/NISI20241204_0020616669">사진기사</a></figcaption>
+   </figure>
+   <figure class="field" id="opening-photo-3" data-opening-place="본회의장" data-date="2024-12-04" hidden>
+    <div class="field-image"><img src="assets/vote-board-6739.webp" width="1602" height="1068" loading="lazy" alt="비상계엄 해제 요구안 표결 결과. 재석 190명, 찬성 190명."></div>
+    <div class="field-note"><span class="focus-count" aria-hidden="true">03 / 03</span><span class="focus-copy">비상계엄 해제 요구안 표결 결과. 재석 190명, 찬성 190명.</span></div>
+    <figcaption>2024년 12월 4일 새벽 국회 본회의장. <cite>뉴시스 조성우 기자</cite> <a href="https://www.newsis.com/view/NISI20241204_0020616739">사진기사</a></figcaption>
    </figure>
    <div class="opening-copy"><p class="dateline">서울 여의도 · 국회 정문</p><h1 id="article-title"><span>대한민국</span> <span>주권의 날</span></h1>
     <p class="opening-dek"><span>12·3 비상계엄의 밤, 국회 앞에 사람들이 모였다.</span> <span>국회는 재석 190명 전원 찬성으로 계엄 해제를 요구했다.</span></p>
@@ -98,7 +109,7 @@
   </div>
   <div class="field-foot">
    <div class="field-guide" hidden><span aria-hidden="true">↓</span> 스크롤해 현장 기록 읽기</div>
-   <div class="field-controls" role="group" aria-label="현장 사진 설명" hidden><button type="button" data-focus="0">휴대전화</button><button type="button" data-focus="1">출입 통제</button><button type="button" data-focus="2">정문 전경</button></div>
+   <div class="field-controls" role="group" aria-label="국회 안팎의 사진 선택" hidden><button type="button" data-focus="0" aria-controls="opening-photo-1">국회 정문</button><button type="button" data-focus="1" aria-controls="opening-photo-2">본청 출입문</button><button type="button" data-focus="2" aria-controls="opening-photo-3">본회의장 전광판</button></div>
   </div>
  </div>
 </header>
