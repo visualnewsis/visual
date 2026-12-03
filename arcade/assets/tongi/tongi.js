@@ -6,13 +6,18 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const art = new Image();
   const pose = { card:0, finger:1, down:2, wrist:3, front:4, left:5, visor:6, offer:7, smileBody:8, smileHead:9 };
-  const durations = { fingers:3.1, tilt:3.4, glance:3.0, goggles:3.8, yoyo:4.8 };
+  const durations = { fingers:3.8, tilt:4.6, glance:5.8, goggles:5.6, yoyo:6.4 };
   const toggle = figure.querySelector('.tongi-toggle');
   const toggleIcon = toggle.querySelector('span');
   let paused = false;
   let gesture = 'fingers', duration = durations.fingers, pause = .7;
   let remaining = Object.keys(durations).filter(name => name !== gesture);
-  let elapsed = 0, previous = null, lastDraw = -Infinity, animation, visible = false;
+  const transitionSeconds = .24;
+  const outgoing = document.createElement('canvas');
+  outgoing.width = outgoing.height = size;
+  const outgoingCtx = outgoing.getContext('2d');
+  let displayedPose = null, transition = transitionSeconds;
+  let elapsed = 0, previous = null, animation, visible = false;
 
   function draw(part) {
     ctx.drawImage(art, part%5*size, Math.floor(part/5)*size, size,size, 0,0,size,size);
@@ -30,7 +35,6 @@
     turn(pose.finger,183,111,angle);
   }
   function playYoyo(p) {
-    if (p < .14 || p > .92) { point(); return; }
     // Look down before releasing the toy, pause after catching it, then look up.
     const travel = Math.min(1,Math.max(0,(p-.25)/.54));
     const angle = -.09*Math.sin(4*Math.PI*travel);
@@ -53,35 +57,68 @@
     ctx.rotate(travel*8*Math.PI); ctx.fillStyle = '#eaffd9';
     ctx.beginPath(); ctx.arc(4,0,2.5,0,2*Math.PI); ctx.fill(); ctx.restore();
   }
-  function render() {
-    ctx.clearRect(0,0,size,size);
-    if (figure.dataset.pose === 'present') { draw(pose.offer); return; }
-    if (reduced.matches) { point(); return; }
-    const p = Math.min(1, elapsed/duration);
-    const envelope = Math.sin(Math.PI*p)**2;
+  function selectPose(p) {
+    if (figure.dataset.pose === 'present') return pose.offer;
+    if (reduced.matches) return pose.card;
     switch (gesture) {
-      case 'fingers':
-        point(-.13*envelope*(.65+.35*Math.cos(5*Math.PI*p)));
-        break;
       case 'tilt':
-        if (p < .2 || p > .86) { point(); break; }
-        draw(pose.smileBody);
-        turn(pose.smileHead,115,115,-.05*Math.sin(Math.PI*(p-.2)/.66)**2);
-        break;
+        return p >= .17 && p < .82 ? pose.smileBody : pose.card;
       case 'glance':
-        if (p < .22 || p > .82) point();
-        else if (p < .29 || p > .75) draw(pose.front);
-        else draw(pose.left);
-        break;
+        if (p < .09 || p >= .91) return pose.card;
+        return p < .29 || p >= .70 ? pose.front : pose.left;
       case 'goggles':
-        if (p < .12 || p > .9) point();
-        else if (p < .25 || p > .77) draw(pose.offer);
-        else draw(pose.visor);
-        break;
+        if (p < .09 || p >= .91) return pose.card;
+        return p < .30 || p >= .69 ? pose.offer : pose.visor;
       case 'yoyo':
-        playYoyo(p);
-        break;
+        return p >= .12 && p < .93 ? pose.down : pose.card;
+      default:
+        return pose.card;
     }
+  }
+  function render(delta = 0) {
+    const p = Math.min(1, elapsed/duration);
+    const target = selectPose(p);
+    const staticFrame = paused || reduced.matches || !visible || document.hidden;
+    if (target !== displayedPose) {
+      if (displayedPose !== null && !staticFrame) {
+        outgoingCtx.clearRect(0,0,size,size);
+        outgoingCtx.drawImage(canvas,0,0);
+        transition = 0;
+      } else {
+        transition = transitionSeconds;
+      }
+      displayedPose = target;
+    } else {
+      transition = Math.min(transitionSeconds, transition+delta);
+    }
+    if (reduced.matches || (figure.dataset.pose === 'present' && staticFrame)) {
+      transition = transitionSeconds;
+    }
+    ctx.clearRect(0,0,size,size);
+    if (target === pose.card) {
+      const envelope = gesture === 'fingers' && !reduced.matches ? Math.sin(Math.PI*p)**2 : 0;
+      point(-.13*envelope*(.65+.35*Math.cos(5*Math.PI*p)));
+    } else if (target === pose.down) {
+      playYoyo(p);
+    } else if (target === pose.smileBody) {
+      draw(pose.smileBody);
+      turn(pose.smileHead,115,115,-.05*Math.sin(Math.PI*(p-.17)/.65)**2);
+    } else {
+      draw(target);
+    }
+    if (transition >= transitionSeconds) return;
+    const t = transition/transitionSeconds;
+    const mix = t*t*(3-2*t);
+    // Complementary alpha weights preserve the brightness of the shared body and feet.
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = 'black';
+    ctx.globalAlpha = mix;
+    ctx.fillRect(0,0,size,size);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 1-mix;
+    ctx.drawImage(outgoing,0,0);
+    ctx.restore();
   }
   function next() {
     if (!remaining.length) remaining = Object.keys(durations);
@@ -95,11 +132,15 @@
     pause = .55+Math.random()*.85;
   }
   function tick(now) {
-    if (previous !== null) elapsed += (now-previous)/1000;
+    const delta = previous === null ? 0 : Math.min(.05, (now-previous)/1000);
     previous = now;
-    if (elapsed >= duration+pause) next();
-    if (now-lastDraw >= 1000/25) { render(); lastDraw = now; }
-    animation = requestAnimationFrame(tick);
+    const presenting = figure.dataset.pose === 'present';
+    if (!presenting) {
+      elapsed += delta;
+      if (elapsed >= duration+pause) next();
+    }
+    render(delta);
+    if (!presenting || transition < transitionSeconds) animation = requestAnimationFrame(tick);
   }
   function sync() {
     cancelAnimationFrame(animation);
@@ -108,7 +149,7 @@
     const presenting = figure.dataset.pose === 'present';
     toggle.hidden = reduced.matches || presenting;
     render();
-    if (visible && !document.hidden && !paused && !reduced.matches && !presenting) {
+    if (visible && !document.hidden && !paused && !reduced.matches && (!presenting || transition < transitionSeconds)) {
       animation = requestAnimationFrame(tick);
     }
   }
