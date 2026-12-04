@@ -13,6 +13,8 @@
   let gesture = 'fingers', duration = durations.fingers, pause = .7;
   let remaining = Object.keys(durations).filter(name => name !== gesture);
   const transitionSeconds = .24;
+  const recommendationSeconds = transitionSeconds + 2;
+  let recommendationLeft = 0;
   const outgoing = document.createElement('canvas');
   outgoing.width = outgoing.height = size;
   const outgoingCtx = outgoing.getContext('2d');
@@ -58,7 +60,7 @@
     ctx.beginPath(); ctx.arc(4,0,2.5,0,2*Math.PI); ctx.fill(); ctx.restore();
   }
   function selectPose(p) {
-    if (figure.dataset.pose === 'present') return pose.offer;
+    if (recommendationLeft > 0) return pose.offer;
     if (reduced.matches) return pose.card;
     switch (gesture) {
       case 'tilt':
@@ -91,7 +93,7 @@
     } else {
       transition = Math.min(transitionSeconds, transition+delta);
     }
-    if (reduced.matches || (figure.dataset.pose === 'present' && staticFrame)) {
+    if (reduced.matches) {
       transition = transitionSeconds;
     }
     ctx.clearRect(0,0,size,size);
@@ -134,22 +136,22 @@
   function tick(now) {
     const delta = previous === null ? 0 : Math.min(.05, (now-previous)/1000);
     previous = now;
-    const presenting = figure.dataset.pose === 'present';
-    if (!presenting) {
+    if (recommendationLeft > 0) {
+      recommendationLeft = Math.max(0, recommendationLeft - delta);
+    } else {
       elapsed += delta;
       if (elapsed >= duration+pause) next();
     }
     render(delta);
-    if (!presenting || transition < transitionSeconds) animation = requestAnimationFrame(tick);
+    animation = requestAnimationFrame(tick);
   }
   function sync() {
     cancelAnimationFrame(animation);
     previous = null;
     if (!canvas.classList.contains('ready')) return;
-    const presenting = figure.dataset.pose === 'present';
-    toggle.hidden = reduced.matches || presenting;
+    toggle.hidden = reduced.matches;
     render();
-    if (visible && !document.hidden && !paused && !reduced.matches && (!presenting || transition < transitionSeconds)) {
+    if (visible && !document.hidden && !paused && !reduced.matches) {
       animation = requestAnimationFrame(tick);
     }
   }
@@ -162,7 +164,8 @@
     sync();
   });
   document.querySelector('.cm-random').addEventListener('click', () => {
-    figure.dataset.pose = 'present';
+    recommendationLeft = recommendationSeconds;
+    if (paused) transition = transitionSeconds;
     sync();
   });
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(figure);
