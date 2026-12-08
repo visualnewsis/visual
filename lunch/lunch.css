@@ -21,6 +21,7 @@ body{margin:0;color:var(--ink);background:var(--paper);font-family:var(--sans)}
 .lunch h1,.lunch h2,.lunch h3{font-family:var(--display);font-weight:700;line-height:1.2;letter-spacing:-.05em}
 .lunch h1{font-size:clamp(2.85rem,4.9vw,4.8rem);margin:24px 0 20px;letter-spacing:-.065em}
 .lunch h1 em{font-style:normal;color:var(--rust)}
+.lunch .cover-credit{margin:0 0 16px;color:#50634f;font-size:.88rem;font-weight:600;line-height:1.5}
 .deck{font-size:1.05rem;line-height:1.7}
 .portrait{min-width:0}
 .portrait img{width:100%;height:auto;mix-blend-mode:multiply}
