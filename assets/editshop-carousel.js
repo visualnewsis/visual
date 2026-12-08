@@ -23,7 +23,8 @@
     {"slug":"turn-toward-busan","num":"019","meta":"유엔참전용사 · 부산을 향한 묵념","title":"11월 11일 오전 11시<br>111명의 이름을 다시","image":"/turn-toward-busan/images/NISI20251111_0021053031-1600.jpg","alt":"부산 유엔기념공원에서 휠체어에 앉은 참석자들이 경례하는 모습"},
     {"slug":"admission-priority","num":"020","meta":"복직 · 어린이집 입소 대기 · 돌봄 공백","title":"돌봄? 내 멘탈은 누가 돌봄?","image":"/admission-priority/assets/daycare-parent-newsis.jpg","alt":"아이를 안고 있는 보호자의 등원 자료사진. 사진 속 인물은 본문 사례와 관계없다."},
     {"slug":"old-house-new-house","num":"021","meta":"재건축 · 일반분양 · 분담금","title":"초역세권 320층.<br>1층까지 단 20분","image":"/old-house-new-house/presale-hero.jpg","alt":"가상의 320층 아파트를 그린 분양 광고 이미지"},
-    {"slug":"december-3","num":"022","meta":"12·3 비상계엄 · 첫 국민주권의 날","title":"대한민국 주권의 날","image":"/december-3/assets/thumbnail-360x240.jpg?v=photo","alt":"2024년 12월 3일 밤 서울 여의도 국회 정문 앞에 모인 시민들과 경찰"}
+    {"slug":"december-3","num":"022","meta":"12·3 비상계엄 · 첫 국민주권의 날","title":"대한민국 주권의 날","image":"/december-3/assets/thumbnail-360x240.jpg?v=photo","alt":"2024년 12월 3일 밤 서울 여의도 국회 정문 앞에 모인 시민들과 경찰"},
+    {"slug":"lunch","num":"023","meta":"겨울방학 · 초등 돌봄 · 점심","title":"방학 첫날, 점심은 어디서 먹나요?","image":"/lunch/assets/landing-card.jpg","alt":"방학食, 아이 점심 이제 어쩌지. 나무 식탁에 놓인 빈 식판."}
 
   ];
   const start=()=>{
