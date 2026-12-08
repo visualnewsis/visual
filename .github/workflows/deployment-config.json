@@ -5,7 +5,7 @@
     "username": "newsis",
     "port": "22",
     "beforeHooks": "",
-    "afterHooks": "",
+    "afterHooks": "if test -s /home/newsis/sites/visual/htdocs/lunch/index.html && grep -Fq 'https://visual.newsis.com/lunch/' /home/newsis/sites/visual/htdocs/lunch/index.html; then rm -rf -- /home/newsis/sites/visual/htdocs/winter-break-lunch; else echo 'lunch verification failed; old folder preserved'; exit 1; fi",
     "backbeforeHooks": "",
     "backafterHooks": "",
     "path": "/home/newsis/sites/visual/htdocs",
