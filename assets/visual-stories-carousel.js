@@ -35,7 +35,7 @@
     {"slug":"france2026","num":"030","meta":"프랑스 고교생 시위 · 교육 · 인터랙티브","title":"佛만의 문제일까?","image":"/france2026/assets/photos/paris-oct24-960.webp","alt":"2026년 10월 24일 프랑스 파리 도심에서 고물가 개선을 요구하며 모인 시위 참가자들. AP/뉴시스"},
     {"slug":"old-house-new-house","num":"031","meta":"재건축 · 일반분양 · 분담금","title":"초역세권 320층.<br>1층까지 단 20분","image":"/old-house-new-house/presale-hero.jpg","alt":"가상의 320층 아파트를 그린 분양 광고 이미지"},
     {"slug":"december-3","num":"032","meta":"12·3 비상계엄 · 첫 국민주권의 날","title":"대한민국 주권의 날","image":"/december-3/assets/thumbnail-360x240.jpg?v=photo","alt":"2024년 12월 3일 밤 서울 여의도 국회 정문 앞에 모인 시민들과 경찰"},
-    {"slug":"lunch","num":"033","meta":"겨울방학 · 초등 돌봄 · 점심","title":"방학 첫날, 점심은 어디서 먹나요?","image":"/lunch/assets/landing-card.jpg","alt":"방학食, 아이 점심 이제 어쩌지. 나무 식탁에 놓인 빈 식판."}
+    {"slug":"lunch","num":"033","meta":"겨울방학 · 초등 돌봄 · 점심","title":"방학 첫날, 점심은 어디서 먹나요?","image":"/lunch/assets/landing-card.jpg?v=tray-photo","alt":"나무 식탁 위에 놓인 빈 식판"}
 
   ];
   const mount=host=>{
