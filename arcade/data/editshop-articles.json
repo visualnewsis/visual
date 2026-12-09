@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T15:42:02+00:00",
+  "updatedAt": "2026-12-09T02:04:55+00:00",
   "source": "VISUAL NEWSIS editshop landing page",
   "articles": [
     {
@@ -220,6 +220,16 @@
       "description": "2024년 12월 3일 밤, 시민들은 국회 정문 앞에 모였다. 이튿날 새벽 본회의장 전광판에는 찬성 190표가 떴다.",
       "image": "https://visual.newsis.com/december-3/assets/thumbnail-360x240.jpg?v=photo",
       "url": "https://visual.newsis.com/december-3/",
+      "profile": "center"
+    },
+    {
+      "id": "lunch",
+      "issue": "편집#023",
+      "label": "겨울방학 / 초등 돌봄 / 점심",
+      "title": "방학 첫날, 점심은 어디서 먹나요?",
+      "description": "학교마다 방학 날짜가 다르고, 동네마다 점심 먹을 곳이 다릅니다. 우리 아이 학교와 돌봄센터의 달력을 함께 펴봤습니다.",
+      "image": "https://visual.newsis.com/lunch/assets/landing-card.jpg?v=tray-photo",
+      "url": "https://visual.newsis.com/lunch/",
       "profile": "center"
     }
   ]
