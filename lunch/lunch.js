@@ -30,8 +30,8 @@ function showSchool() {
   mealResult.hidden = !meal;
   if (meal) {
     mealResult.textContent = meal === 'menu'
-      ? '학교는 12월 21~24일 점심 메뉴를 공개했습니다. 1학년 학생이 이 점심을 신청할 수 있는지는 식단표에 나와 있지 않습니다. '
-      : '이날 학교 점심 식단은 나이스에 올라와 있지 않습니다. 돌봄교실 식사 여부는 학교 방학 안내에서 확인하세요. ';
+      ? '이 학교의 12월 21~24일 식단은 나이스에 올라와 있습니다. 방학 중 누가 이용할 수 있는지는 학교 안내에서 확인하세요. '
+      : '방학 첫 평일의 학교 식단은 나이스에서 확인되지 않았습니다. 학교 돌봄교실의 식사 안내는 학교에, 아이휴센터 식사는 해당 센터에 문의하세요. ';
     const url = new URL('https://open.neis.go.kr/hub/mealServiceDietInfo');
     url.search = new URLSearchParams({
       ATPT_OFCDC_SC_CODE: 'B10', SD_SCHUL_CODE: selected.dataset.code,
