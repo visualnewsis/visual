@@ -1,4 +1,4 @@
-import {createConstructionScene} from './construction-scene.js?v=20261211-body-badge';
+import {createConstructionScene} from './construction-scene.js?v=20261211-body-badge-r2';
 
 const canvas=document.querySelector('#tower-canvas');
 const stage=canvas.parentElement;
