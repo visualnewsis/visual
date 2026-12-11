@@ -69,6 +69,27 @@ function beamBetween(mesh, from, to) {
   mesh.scale.y = delta.length();
 }
 
+function drawBodyBadge(body) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#282822';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#fff9e8';
+  context.font = 'bold 96px "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText('주현건설', canvas.width / 2, canvas.height / 2);
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const material = new MeshStandardMaterial({map, roughness: .72});
+  const badge = new Mesh(new THREE.PlaneGeometry(1.18, .295), material);
+  badge.position.set(-1.22, 1.066, 1.222);
+  body.add(badge);
+}
+
 function drawTracks(root, colors) {
   const {armor, dark, tread, scars, steel} = colors;
   for (const z of [-1.075, 1.075]) {
@@ -135,6 +156,7 @@ function drawUpper(turret, c) {
   const ballast = extruded(turret, paint, [[-2.17,.24],[-2.2,.8],[-2.01,1.13],[-1.73,1.26],
     [-.35,1.26],[.12,.96],[.14,.27]], 2.28, .08);
   ballast.position.y = .01;
+  drawBodyBadge(ballast);
   box(turret, armor, -.55, .20, 0, 3.47,.27,2.43);
   box(turret, edge, -.73,.94,-.75,1.42,.51,.59);
   box(turret, paint, -.45,1.29,-.71,1.08,.12,.67);

@@ -1,6 +1,6 @@
 import * as THREE from '../dmz/js/lib/three.module.min.js';
 import {createSky} from './sky.js?v=20261126-distant-orbit';
-import {createExcavator} from './excavator.js?v=20261126-backhoe2';
+import {createExcavator} from './excavator.js?v=20261211-body-badge';
 
 const {Vector3, Object3D, Group, Mesh, InstancedMesh, BoxGeometry, CylinderGeometry, MeshStandardMaterial} = THREE;
 const unit = new BoxGeometry(1,1,1);
