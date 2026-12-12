@@ -146,7 +146,15 @@ window.NewsmapSurface=(wrap,redraw)=>{
   function atlas(ctx,projection){
     if(!ready)return;
     const [x,y]=projection.translate(),r=projection.scale()*Math.PI;
-    ctx.save();ctx.globalAlpha=.46;ctx.drawImage(relief,x-r,y-r/2,r*2,r);ctx.restore();
+    // Roll the equirectangular raster by the same longitude as D3. Clip
+    // the two copies to one world so relief and country hit tests stay aligned.
+    const shift=((-projection.rotate()[0]%360)+360)%360/360;
+    const left=x-r,top=y-r/2,width=2*r;
+    ctx.save();ctx.beginPath();ctx.rect(left,top,width,r);ctx.clip();
+    ctx.drawImage(relief,left-width*shift,top,width,r);
+    ctx.drawImage(relief,left+width*(1-shift),top,width,r);
+    ctx.fillStyle='#d5f4ef59';ctx.fillRect(left,top,width,r);
+    ctx.restore();
   }
   return {globe,atlas};
 };

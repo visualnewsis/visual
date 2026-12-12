@@ -95,6 +95,23 @@ console.log('PASS: reporting period, country counts and latest-publication ranki
   frames.clear();clock=0;renderer=sandbox.NewsmapGlobe(root,{features:[]},()=>{});renderer.update([{...group('selected'),center:[-100,30]}],'CN',false);assert.equal(drawAt(0),0,'A selected country prevents automatic camera correction.');assert.equal(drawAt(500),0);
   reservedBoxes=[{left:0,top:100,width:1000,height:150}];begin([{...group('covered'),center:[115,65]}],false);assert(drawAt(500)>0,'UI-covered front data must use one initial correction.');reservedBoxes=[];
   begin([{...group('flat'),center:[115,18]}],false);assert(drawAt(500)>0);renderer.update([group('flat')],'',true);assert.equal(drawAt(600),0,'Mode switch cancels the current introduction.');
+  // The atlas raster, dots, and hit tests all use the same Pacific-centred projection.
+  let atlas;
+  sandbox.NewsmapSurface=()=>({atlas(ctx,projection){atlas=projection;}});
+  const kr=[128.13,36.385],br=[-51,-10];
+  begin([{...group('atlas',false),country:'KR',center:kr}]);
+  renderer.addSurface();drawAt(100);
+  const fraction=coords=>.5+(atlas(coords)[0]-bounds.width/2)/(atlas.scale()*2*Math.PI);
+  assert.ok(fraction(kr)>.43&&fraction(kr)<.45);
+  assert.ok(fraction([0,0])<.1&&fraction(br)>.9);
+  for(const location of [kr,br,[-179,4],[179,4]]){
+    assert.ok(sandbox.d3.geoDistance(location,atlas.invert(atlas(location)))<1e-8);
+  }
+  renderer.focus(kr);renderer.zoom(2);drawAt(200);
+  assert.ok(Math.abs(atlas(kr)[0]-bounds.width/2)<.01);
+  assert.ok(Math.abs(atlas(kr)[1]-(122+700-94)/2)<.01);
+  renderer.home();drawAt(300);assert.ok(fraction(kr)>.43&&fraction(kr)<.45);
+  console.log('PASS: Pacific atlas alignment, inverse selection, zoom and reset.');
   // First entry motion and user-requested continuous motion are distinct.
   const asia={...group('intro'),center:[115,18]};
   const spinning=()=>spin.attrs['aria-pressed']==='true';

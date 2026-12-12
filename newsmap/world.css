@@ -201,3 +201,30 @@
  .world-map-switch{top:10px}
  #world-key{display:block;position:absolute;right:16px;top:60px;z-index:4;font-size:11px;min-height:34px;text-decoration:underline;text-underline-offset:3px}
 }
+
+/* Pacific-centred print atlas. Keep all globe styling and controls separate. */
+.world-flat-mode .world-stage{background:linear-gradient(155deg,#f8faf5,#eaf3f1 70%,#e0efed);color:#153c41}
+.world-flat-mode .world-map-switch{background:#e0eeea;border-color:#c7dcd6}
+.world-flat-mode .world-map-switch button[aria-pressed=true]{background:#115d57;box-shadow:0 2px 4px #234f4c1c}
+.world-flat-mode .world-controls button{color:#164d4c;border-color:#b8d0cb;box-shadow:0 2px 5px #193f3910}
+.world-flat-mode .world-controls button:hover{background:#e1f7ee;border-color:#398c7c}
+.world-flat-mode .world-pin span{display:flex;align-items:center;justify-content:center;gap:5px;padding:4px 6px;border:1px solid #e3ede9;border-radius:5px;background:#fffffff7;box-shadow:0 1px 4px #173d4640;color:#193944;font-weight:700}
+.world-flat-mode .world-pin b{font-size:inherit;font-variant-numeric:tabular-nums;font-weight:750;color:#046c60}
+.world-flat-mode .world-pin:is(:hover,:focus-visible,[aria-pressed=true]) span{background:#085d55;color:white;border-color:#e5fff7}
+.world-flat-mode .world-pin:is(:hover,:focus-visible,[aria-pressed=true]) b{color:#aef4d9}
+.world-flat-mode #world-period-label{color:#197363;font-weight:700}
+.world-flat-mode .world-space-heading h2{color:#143c40;font-weight:750}
+.world-flat-mode .world-map-note,.world-flat-mode .world-map-legend{color:#355a5d}
+@media(min-width:1030px){
+ .world-flat-mode .world-controls{bottom:32px}
+ .world-flat-mode .world-map-legend{bottom:45px}
+ .world-flat-mode .world-map-note{bottom:12px}
+}
+@media(max-width:700px) and (min-height:621px){
+ .world-flat-mode:not([data-map-large=true]){--world-peek:clamp(82px,calc(100dvh - 596px),270px)}
+}
+
+@media(max-width:700px){
+ .world-flat-mode .world-space-heading h2{font-size:17px;line-height:1.25}
+ .world-flat-mode .world-pin span{font-size:11px;gap:4px}
+}

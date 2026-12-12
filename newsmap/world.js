@@ -117,7 +117,7 @@ window.NewsmapWorld=root=>{
     const title=state.country==='unlocated'?'위치 미지정':state.country?name(state.country):'세계';
     $('world-title').textContent=title+'의 소식';$('world-count').textContent=shown.length+'건';
     $('world-drawer-label').textContent=title+' 뉴스';$('world-drawer-summary').textContent=shown.length+'건 · '+(root.querySelector('.world-sidebar').dataset.drawer==='open'?'지도 보기':'목록 펼치기');
-    $('world-map-title').innerHTML=state.country?esc(title)+' 관련<br>소식':state.flat?'세계의 소식':'세계에서는<br>무슨 일이 있을까?';
+    $('world-map-title').innerHTML=state.country?esc(title)+(state.flat?' 관련 소식':' 관련<br>소식'):state.flat?'세계의 소식':'세계에서는<br>무슨 일이 있을까?';
     $('world-status').textContent=(dataFailed?(data?'다시 확인하지 못했어요 · 마지막으로 받은 자료입니다. ':'세계 뉴스를 확인하지 못했어요. '):refreshing?'기사를 다시 확인하고 있습니다. ':'')+(data?(state.country?'선택한 나라의 ':'')+shown.length+'개 기사 · 뉴시스 국제기사 일부 · '+periodText()+(state.country?' · 기사 속 장소·관련국 포함':' · 국가별 수에는 같은 기사가 포함될 수 있습니다.'):'세계 기사 데이터를 확인하고 있습니다.');
     $('world-search').value=state.q;$('world-period').value=state.period;
     $('world-clear').hidden=!state.country&&!state.q;$('world-clear').parentElement.hidden=$('world-clear').hidden;
@@ -157,12 +157,12 @@ window.NewsmapWorld=root=>{
       if(!window.d3?.geoOrthographic){if(!window.d3?.range)await loadScript('vendor/d3-array.min.js');await loadScript('vendor/d3-geo.min.js');}
       if(!window.NEWSMAP_WORLD_GEOGRAPHY)await loadScript('data/world-geography.js?v=20261114-4');
       geometry=window.NEWSMAP_WORLD_GEOGRAPHY;countries=geometry.countries;
-      if(!window.NewsmapGlobe)await loadScript('world-globe.js?v=20261213-sky');
+      if(!window.NewsmapGlobe)await loadScript('world-globe.js?v=20261213-atlas');
       renderer=window.NewsmapGlobe(root,geometry,id=>select(id,true));renderer.setActive(active&&!document.hidden);
       $('world-map-notice').hidden=true;$('world-retry').hidden=true;root.querySelector('.world-controls').hidden=false;root.querySelector('.world-map-legend').hidden=false;
       render(false);if(state.country&&countries[state.country])renderer.focus(countries[state.country].center);
       // Enhancement failures never delay country selection or the article list.
-      loadScript('world-surface.js?v=20261213-sky').then(()=>renderer.addSurface()).catch(()=>{});
+      loadScript('world-surface.js?v=20261213-atlas').then(()=>renderer.addSurface()).catch(()=>{});
     }catch{
       root.querySelector('.world-controls').hidden=true;root.querySelector('.world-map-legend').hidden=true;
       $('world-map-notice').hidden=false;$('world-map-notice').textContent='지도를 불러오지 못했습니다. 뉴스 목록은 계속 이용할 수 있습니다.';$('world-retry').hidden=false;
