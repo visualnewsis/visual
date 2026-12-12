@@ -124,7 +124,31 @@ function artPlane(loader, name, height, columns=1, rows=1) {
   const map=loader.load(new URL(`./sky-${name}-v2.webp`,import.meta.url).href);
   map.colorSpace=THREE.SRGBColorSpace;
   const paint=new THREE.MeshBasicMaterial({map,alphaTest:.10,side:THREE.DoubleSide,toneMapped:false,fog:false});
-  return new THREE.Mesh(new THREE.PlaneGeometry(1,height,columns,rows),paint);
+  const sprite=new THREE.Mesh(new THREE.PlaneGeometry(1,height,columns,rows),paint);
+  sprite.name=name;
+  return sprite;
+}
+
+// The building mesh has open gaps between floors. Mask only rear flyers
+// against its full outline, so no part of a distant flyer shows in those gaps.
+function maskRearFlight(material, tower) {
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.flightTower=tower;
+    shader.vertexShader='varying vec3 flyerPosition;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      flyerPosition=(modelMatrix*vec4(transformed,1.)).xyz;`);
+    shader.fragmentShader='uniform vec3 flightTower;\nvarying vec3 flyerPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+      #include <clipping_planes_fragment>
+      vec3 ray=flyerPosition-cameraPosition;
+      vec3 inv=(step(vec3(0.),ray)*2.-1.)/max(abs(ray),vec3(.00001));
+      vec3 p=(vec3(-flightTower.x,0.,-flightTower.z)-cameraPosition)*inv;
+      vec3 q=(flightTower-cameraPosition)*inv;
+      vec3 a=min(p,q);
+      vec3 b=max(p,q);
+      float entry=max(a.x,max(a.y,a.z));
+      float leaveDepth=min(b.x,min(b.y,b.z));
+      if (leaveDepth>max(0.,entry) && entry<1.) discard;`);
+  };
 }
 
 function addJetTrail(jet) {
@@ -189,8 +213,15 @@ export function createSky(scene,cloudMaps,flocks,mobile,riseScale) {
   const satellite=artPlane(loader,'satellite',.58);
   addJetTrail(jet);
   const flightDeck=new THREE.Group();
+  flightDeck.name='하늘 비행 경로';
   flightDeck.add(raptor,serpent,jet,shuttle,satellite,...flocks.map(flock=>flock.formation));
   scene.add(flightDeck);
+  const flightTower={value:new THREE.Vector3(11.04,0,8.92)};
+  const rearPaints=new Set([shuttle.material,satellite.material]);
+  for (const {formation} of flocks) formation.traverse(object=>{
+    if (object.isMesh) rearPaints.add(object.material);
+  });
+  for (const paint of rearPaints) maskRearFlight(paint,flightTower);
   const clearFog=new THREE.Color(0xc6d5de),mist=new THREE.Color(0xdce7ed);
   const blue=new THREE.Color(0x719bb7),upperBlue=new THREE.Color(0x345d86),horizon=new THREE.Color(0xa8c8de);
   const atmosphere=new THREE.ShaderMaterial({
@@ -220,11 +251,15 @@ export function createSky(scene,cloudMaps,flocks,mobile,riseScale) {
   sky.renderOrder=-100;
   scene.add(sky);
 
-  return function update(camera,level,time,riding,wingTime,idleTime) {
+  return function update(camera,level,time,riding,wingTime,idleTime,towerHeight) {
     flightDeck.position.copy(camera.position);
     flightDeck.quaternion.copy(camera.quaternion);
+    flightTower.value.y=towerHeight;
     const focalSlope=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5));
     const towerDepth=Math.hypot(camera.position.x,camera.position.z);
+    // Front and rear lanes never interpolate through the building's depth.
+    const front=Math.max(8,towerDepth-25);
+    const rear=towerDepth+33;
 
     // Flight positions are rebuilt from the floor. Depth is in camera units,
     // so the tower and clouds can occlude the art even while scrolling back.
@@ -273,7 +308,7 @@ export function createSky(scene,cloudMaps,flocks,mobile,riseScale) {
     for (const {formation,birds,index} of flocks) {
       const pass=inBand(formation,index?29:22,index?65:56);
       if (!formation.visible) continue;
-      const depth=towerDepth+(index?28:12);
+      const depth=rear+(index?13:0);
       place(formation,depth,mix(1.23,-1.35,pass),mix(-.38,.48,pass),index?.018:.022);
       formation.rotateY(-.37);
       birds.forEach(([left,right],i)=>{
@@ -287,8 +322,8 @@ export function createSky(scene,cloudMaps,flocks,mobile,riseScale) {
     const bank=inBand(raptor,106,158);
     if (raptor.visible) {
       const turn=smooth(bank,.27,.58);
-      const x=bank<.41 ? mix(-1.10,.87,smooth(bank,0,.41)) : mix(.87,-1.34,smooth(bank,.41,1));
-      const depth=mix(towerDepth+29,towerDepth*.47,turn);
+      const x=mix(1.25,-1.27,smooth(bank,0,1));
+      const depth=mix(front,front*.70,turn);
       place(raptor,depth,x,.16+.18*Math.sin(bank*Math.PI),mix(.10,mobile?.35:.265,turn));
       raptor.rotateZ(mix(-.12,.19,turn)-.22*Math.sin(bank*2*Math.PI));
       raptor.rotateY(.13*Math.cos(bank*Math.PI));
@@ -297,7 +332,7 @@ export function createSky(scene,cloudMaps,flocks,mobile,riseScale) {
 
     const crossing=inBand(jet,159,205);
     if (jet.visible) {
-      const depth=mix(towerDepth+22,towerDepth*.65,smooth(crossing,.10,.49));
+      const depth=front*(.91+.09*Math.cos(crossing*Math.PI));
       place(jet,depth,mix(-1.22,1.35,crossing),mix(-.29,.40,crossing),mobile?.26:.19);
       jet.rotateZ(.03+.07*Math.sin(crossing*Math.PI));
     }
@@ -305,7 +340,7 @@ export function createSky(scene,cloudMaps,flocks,mobile,riseScale) {
     const passage=inBand(serpent,206,265);
     if (serpent.visible) {
       const emerge=smooth(passage,.19,.53);
-      const depth=mix(towerDepth+35,towerDepth*.40,emerge);
+      const depth=mix(front,front*.67,emerge);
       const y=mix(-.34,.29,passage)+.14*Math.sin(passage*Math.PI);
       const path=mix(-1.27,1.30,smooth(passage,0,1))-.15*Math.sin(passage*Math.PI);
       place(serpent,depth,path,y,mix(.37,mobile?.72:.62,emerge));
@@ -318,13 +353,13 @@ export function createSky(scene,cloudMaps,flocks,mobile,riseScale) {
 
     const climb=inBand(shuttle,266,302);
     if (shuttle.visible) {
-      place(shuttle,towerDepth+30,mix(-1.26,1.28,climb),mix(-.46,.55,climb),mobile?.28:.192);
+      place(shuttle,rear,mix(-1.26,1.28,climb),mix(-.46,.55,climb),mobile?.28:.192);
       shuttle.rotateZ(-.10+.05*Math.sin(climb*Math.PI));
     }
 
     const arrival=inBand(satellite,303,320);
     if (satellite.visible) {
-      place(satellite,towerDepth+18,mix(1.27,.70,arrival),mix(.52,.38,arrival),mobile?.24:.176);
+      place(satellite,rear,mix(1.27,.70,arrival),mix(.52,.38,arrival),mobile?.24:.176);
       satellite.rotateZ(.06*Math.sin(arrival*Math.PI));
     }
   };

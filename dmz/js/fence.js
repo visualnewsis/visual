@@ -1,6 +1,7 @@
 // 일반화된 경계 시설. 결정적 변주·공유 망 텍스처·인스턴싱으로 반복과 비용을 제한한다.
 import * as THREE from './three.js?v=20261001-12';
 import { W, fenceZ, roadX, drapeStrip, geomFrom, smooth } from './terrain.js?v=20261027-forest3';
+import { grassTuft } from './vegetation.js?v=20261212-understory';
 const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 let meshTexture, warningTexture, soilTexture, weatherTexture;
 // 연속 나선과 양날 가시를 한 지오메트리로 공유한다. 고리를 따로 찍어내지 않는다.
@@ -236,7 +237,11 @@ export function buildFence(terrain, z0, side, low) {
   inst(new THREE.CylinderGeometry(.022,.022,.065,6).rotateX(Math.PI/2),collars,new THREE.MeshPhongMaterial({color:'#a7afa2',shininess:36}),(p,i,o)=>{o.position.set(p.x,p.y+p.offset,p.z+side*.13);});
   inst(new THREE.BoxGeometry(.14,.06,.12),braces,new THREE.MeshLambertMaterial({color:'#746d58'}),(p,i,o)=>{o.position.set(p.x,p.y+.03,p.z+side*1.05);});
   inst(new THREE.BoxGeometry(0.52,0.34,0.035),signs,new THREE.MeshLambertMaterial({color:'#cbc4a1',map:warningMap()}),(p,i,o)=>{o.position.set(p.x,p.y,p.z+side*0.08);o.rotation.set(0,-Math.atan2(fenceZ(p.x+0.5,z0,side)-fenceZ(p.x-0.5,z0,side),1),(hash(i,z0)-0.5)*0.1);});
-  inst(new THREE.ConeGeometry(0.065,1,3).translate(0,0.5,0),grass,new THREE.MeshLambertMaterial({color:'#64704b'}),(p,i,o)=>{o.position.set(p.x,terrain.heightAt(p.x,p.z),p.z);o.rotation.set((hash(i,1)-0.5)*0.4,hash(i,2)*6,(hash(i,3)-0.5)*0.4);o.scale.set(1,p.h,1);});
+  inst(grassTuft(low?5:8),grass,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),(p,i,o)=>{
+    o.position.set(p.x,terrain.heightAt(p.x,p.z)-.02,p.z);
+    o.rotation.y=hash(i,2)*6.283;
+    o.scale.set(.48+p.h*.32,.32+p.h*.56,.48+p.h*.32);
+  });
   if(side===1){
     // 철책 발밑의 자갈. 근경의 작은 고정 자산을 한 번의 인스턴스 draw로 묶는다.
     const stones=[];

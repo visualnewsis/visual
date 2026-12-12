@@ -1,5 +1,5 @@
 import * as THREE from '../dmz/js/lib/three.module.min.js';
-import {createSky} from './sky.js?v=20261212-sky';
+import {createSky} from './sky.js?v=20261212-flight';
 import {createExcavator} from './excavator.js?v=20261212-badge-lines';
 
 const {Vector3, Object3D, Group, Mesh, InstancedMesh, BoxGeometry, CylinderGeometry, MeshStandardMaterial} = THREE;
@@ -281,6 +281,78 @@ function makeDozer(site,p) {
   return truck;
 }
 
+function makeStreetTrees(site, palette) {
+  const trees = [[-24,7.1,1.12,0],[-19.7,7.9,1.31,1],[20.8,11.4,.94,2],
+    [23,7.8,1.10,3],[26.7,10,1.29,1],[-26,-6.2,1.03,2]];
+  const crowns = [[-.79,2.93,.12,.78],[.51,3.21,-.31,.94],[.06,3.44,.35,.97],
+    [-.24,3.68,-.16,.70],[.84,2.77,.44,.64]];
+  const crownGeo = new THREE.IcosahedronGeometry(1,2);
+  const foliage = instances(site,palette.green,crownGeo,trees.length*crowns.length,[1,1,1],true);
+  const fallbackTint = new THREE.Color();
+  const bark = material(0x715e4e,.97);
+  const trunkGeo = new CylinderGeometry(.53,1,1,9);
+  const canopyGeo = new THREE.PlaneGeometry(1,1);
+  const cards = group(site,'가로수 잎');
+  const cardPaints = Array.from({length:4},()=>new THREE.MeshBasicMaterial({
+    side:THREE.DoubleSide,alphaTest:.44,toneMapped:false,
+  }));
+  for (const [index,[x,z,size,variant]] of trees.entries()) {
+    const tree = group(site);
+    tree.position.set(x,0,z);
+    tree.scale.setScalar(size);
+    tree.rotation.y=index*2.4;
+    const trunk = new Mesh(trunkGeo,bark);
+    pipePoints(trunk,.23,v(0,-.1,0),v(.14,2.26,-.12));
+    trunk.castShadow=trunk.receiveShadow=true;
+    tree.add(trunk);
+    const root = new Mesh(trunkGeo,bark);
+    pipePoints(root,.34,v(0,-.1,0),v(.02,.39,-.01));
+    root.castShadow=root.receiveShadow=true;
+    tree.add(root);
+    for (const [origin,tip,thickness] of [
+      [[.06,1.20,-.05],[-.73,2.67,.18],.103],
+      [[.08,1.42,-.08],[.83,2.75,-.27],.115],
+      [[.13,1.95,-.10],[.17,2.98,.49],.088],
+      [[-.37,1.97,.07],[-1.03,2.60,-.18],.054],
+    ]) pipe(tree,bark,thickness,v(...origin),v(...tip));
+    const angle=tree.rotation.y;
+    for (const [leaf,[dx,dy,dz,radius]] of crowns.entries()) {
+      const id=index*crowns.length+leaf;
+      foliage.write(id,x+(dx*Math.cos(angle)+dz*Math.sin(angle))*size,dy*size,
+        z+(dz*Math.cos(angle)-dx*Math.sin(angle))*size,[radius*size,radius*.87*size,radius*size]);
+      foliage.batch.setColorAt(id,fallbackTint.setScalar(.72+((id*7)%9)*.034));
+    }
+    for (const [offset,rotation,width,height] of [
+      [[0,3.12,0],-.29,3.28,3.04],
+      [[.10,3.16,-.09],1.02,3.10,2.86],
+    ]) {
+      const canopy = new Mesh(canopyGeo,cardPaints[variant]);
+      canopy.position.set(x+offset[0]*size,offset[1]*size,z+offset[2]*size);
+      canopy.rotation.y=rotation+(index%3-1)*.23;
+      canopy.scale.set(width*size,height*size,1);
+      canopy.castShadow=true;
+      cards.add(canopy);
+    }
+  }
+
+  cards.visible=false;
+  const image=new Image();
+  image.src=new URL('./roadside-canopy-v1.webp',import.meta.url).href;
+  return image.decode().then(()=>{
+    const size=image.naturalWidth/2;
+    cardPaints.forEach((paint,index)=>{
+      const tile=document.createElement('canvas');
+      tile.width=tile.height=size;
+      tile.getContext('2d').drawImage(image,index%2*size,Math.floor(index/2)*size,size,size,0,0,size,size);
+      paint.map=new THREE.CanvasTexture(tile);
+      paint.map.colorSpace=THREE.SRGBColorSpace;
+      paint.needsUpdate=true;
+    });
+    cards.visible=true;
+    foliage.batch.visible=false;
+  }).catch(()=>{ /* Keep the 3D crowns if the texture is unavailable. */ });
+}
+
 function makeSite(scene, p, machine) {
   const site = group(scene,'기존 주거지와 공사 부지');
   const old = group(site,'기존 아파트');
@@ -479,29 +551,11 @@ function makeSite(scene, p, machine) {
   site.add(machine.root);
   machine.root.position.set(-5.4,apronTop-.0541,10.98);
   machine.root.rotation.y=.14;
-  const sideTree = group(site);
-  const trees = [[-24,7.1],[-19.7,7.9],[20.8,11.4],[23,7.8],[26.7,10],[-26,-6.2]];
-  const crowns = [[0,2.81,0,.71],[-.67,2.55,.21,.58],[.64,2.66,.12,.61],[-.25,3.18,-.28,.59],
-    [.32,2.57,-.46,.58],[.09,2.79,.51,.57],[-.89,2.61,-.15,.39],[.70,2.93,-.24,.40],
-    [.21,3.31,.29,.42],[-.43,2.96,.64,.40],[-.51,2.69,-.53,.40],[.42,2.46,.64,.37]];
-  const foliage = instances(sideTree,p.green,new THREE.IcosahedronGeometry(1,1),trees.length*crowns.length,[1,1,1],true);
-  const leafTint = new THREE.Color();
-  for (const [index,[x,z]] of trees.entries()) {
-    pipe(sideTree,p.wood,.135,v(x,0,z),v(x,2.18,z));
-    pipe(sideTree,p.wood,.061,v(x,1.47,z),v(x+.48,2.52,z+.14));
-    pipe(sideTree,p.wood,.058,v(x,1.62,z),v(x-.46,2.50,z+.11));
-    for (const [leaf,[dx,dy,dz,size]] of crowns.entries()) {
-      const angle = index * 2.4;
-      const offsetX = dx*Math.cos(angle) - dz*Math.sin(angle);
-      const offsetZ = dx*Math.sin(angle) + dz*Math.cos(angle);
-      const id = index*crowns.length+leaf;
-      foliage.write(id,x+offsetX,dy,z+offsetZ,[size,size*.87,size]);
-      foliage.batch.setColorAt(id,leafTint.setScalar(.78+((id*7)%9)*.025));
-    }
-  }
+  const treesReady=makeStreetTrees(site,p);
 
   return {
     root:site,
+    treesReady,
     update(siteTime,floors,detailTime) {
       const pit = clamp((siteTime - 2130)/860,0,1);
       const sweep=THREE.MathUtils.smoothstep(siteTime,1130,2130);
@@ -886,7 +940,7 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(41,1,.14,3100);
   const palette=makePalette();
-  const materialsReady=loadSiteMaterials(palette,renderer);
+  const siteMaterialsReady=loadSiteMaterials(palette,renderer);
   const ambient=new THREE.HemisphereLight(0xdce9f5,0xc9bba8,1.28);
   scene.add(ambient);
   const sun=new THREE.DirectionalLight(0xfff1da,2.65);
@@ -905,6 +959,7 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
   makeDistrict(scene);
   const machine=createExcavator();
   const site=makeSite(scene,palette,machine);
+  const materialsReady=Promise.allSettled([siteMaterialsReady,site.treesReady]);
   const tower=makeTower(scene,palette);
   const cloudLoader=new THREE.TextureLoader();
   const cloudMaps=['stratus','cumulus','cirrus'].map(name=>{
@@ -1010,7 +1065,7 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
     camera.position.copy(cameraGoal);
     camera.lookAt(target);
     camera.updateMatrixWorld();
-    updateSky(camera,atElevation,time,workDeck,wingTime,idleTime);
+    updateSky(camera,atElevation,time,workDeck,wingTime,idleTime,elevation*floorHeight);
     renderer.render(scene,camera);
   }
 

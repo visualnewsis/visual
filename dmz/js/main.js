@@ -3,7 +3,7 @@
 // 예외: 사고 장면의 진동은 한 번 재생되는 시간 기반 이벤트.
 import * as THREE from './three.js?v=20261001-12';
 import { W, smooth, riverZ } from './terrain.js?v=20261027-forest3';
-import { createWorld, SPOTS } from './scene3d.js?v=20261027-forest3';
+import { createWorld, SPOTS } from './scene3d.js?v=20261212-understory';
 import { createXray } from './xray.js?v=20261027-forest3';
 import { CameraRig, KEYS } from './camera.js?v=20261027-forest3';
 import { Scroller } from './scroll.js?v=20261027-forest3';
@@ -34,10 +34,11 @@ const loadEnvironmentImage = file => new Promise(resolve => {
   img.onload=()=>finish(img);img.onerror=()=>finish(null);
   img.src=new URL(`../images/web/${file}`,import.meta.url).href;
 });
-const [foliageImage,groundImage] = await Promise.all([
-  loadEnvironmentImage('foliage-cluster-v1.webp'),loadEnvironmentImage('ground-hillside-v2.webp')
+const [foliageImage,groundImage,understoryImage] = await Promise.all([
+  loadEnvironmentImage('foliage-cluster-v1.webp'),loadEnvironmentImage('ground-hillside-v2.webp'),
+  loadEnvironmentImage('understory-v1.webp')
 ]);
-const world = createWorld(canvas, { low, foliageImage, groundImage });
+const world = createWorld(canvas, { low, foliageImage, groundImage, understoryImage });
 const xray = createXray(world);
 const rig = new CameraRig(world.terrain);
 const scroller = new Scroller($('#story'));

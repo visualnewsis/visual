@@ -38,13 +38,13 @@ function barkTexture(low) {
 
 export function createTreeDetail({ low = false, cutPlanes = [] } = {}) {
   const parts = [];
-  const center = y => new THREE.Vector3(.032 * Math.sin(y * 2.35), y, -.017 * y);
-  const stem = new THREE.CylinderGeometry(.031, .079, 1.48, low ? 4 : 5, 3, true);
+  const center = y => new THREE.Vector3(.054 * Math.sin(y * 2.35), y, -.037 * y);
+  const stem = new THREE.CylinderGeometry(.033, .101, 1.48, low ? 4 : 5, 3, true);
   const p = stem.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i) + .74, c = center(y);
     // 밑동만 살짝 넓고 축은 미세하게 굽는다. 높이·인스턴스 원점은 기존 줄기와 같다.
-    const foot = 1 + .13 * Math.pow(1 - y / 1.48, 3);
+    const foot = 1 + .24 * Math.pow(1 - y / 1.48, 3);
     p.setXYZ(i, c.x + p.getX(i) * foot, y, c.z + p.getZ(i) * foot);
   }
   stem.computeVertexNormals();
@@ -58,8 +58,8 @@ export function createTreeDetail({ low = false, cutPlanes = [] } = {}) {
     part.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
     parts.push(part.toNonIndexed()); part.dispose();
   };
-  addBranch(center(.82), new THREE.Vector3(-.28, 1.58, .12), .024, .006);
-  addBranch(center(1.02), new THREE.Vector3(.31, 1.73, -.17), .021, .005);
+  addBranch(center(.65), new THREE.Vector3(-.34, 1.46, .14), .034, .007);
+  addBranch(center(.90), new THREE.Vector3(.36, 1.64, -.19), .029, .006);
   addBranch(center(1.19), new THREE.Vector3(-.14, 1.91, -.24), .017, .004);
   addBranch(new THREE.Vector3(-.16, 1.30, .065), new THREE.Vector3(-.38, 1.84, .20), .011, .003);
 

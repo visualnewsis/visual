@@ -4,8 +4,8 @@ import {
   W, Terrain, rawHeight, noise, riverZ, roadX, wallZ, fenceZ, forestMask, rng, smooth, lerp,
   drapeStrip, geomFrom, linePts, circlePts,
 } from './terrain.js?v=20261027-forest3';
-import { buildFence, concertinaGeometry } from './fence.js?v=20261027-forest3';
-import { buildVegetation } from './vegetation.js?v=20261027-forest3';
+import { buildFence, concertinaGeometry } from './fence.js?v=20261212-understory';
+import { buildVegetation } from './vegetation.js?v=20261212-understory';
 import { createSurfaceDetail } from './surface-detail.js?v=20261027-forest3';
 
 export const COLORS = {
@@ -23,7 +23,7 @@ export const SPOTS = {
 
 const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-export function createWorld(canvas, { low, foliageImage, groundImage }) {
+export function createWorld(canvas, { low, foliageImage, groundImage, understoryImage }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
   renderer.localClippingEnabled = true;
   renderer.setClearColor(COLORS.sky, 1);
@@ -135,8 +135,22 @@ export function createWorld(canvas, { low, foliageImage, groundImage }) {
     }
     rippleContext.putImageData(ripplePixels,0,0);
     const ripple=new THREE.CanvasTexture(rippleCanvas);ripple.wrapS=ripple.wrapT=THREE.RepeatWrapping;
-    const water = new THREE.Mesh(waterGeo,
-      new THREE.MeshPhongMaterial({ color: '#789992', specular: '#b7c8c2', shininess: 58, bumpMap:ripple,bumpScale:.055,clippingPlanes: cutPlanes, clipIntersection: true }));
+    const riverPaint=new THREE.MeshPhongMaterial({
+      color:'#789992',specular:'#b7c8c2',shininess:58,bumpMap:ripple,bumpScale:.055,
+      clippingPlanes:cutPlanes,clipIntersection:true,
+    });
+    riverPaint.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec2 riverSurface;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        riverSurface=position.xz;`);
+      shader.fragmentShader='varying vec2 riverSurface;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float crosswind=sin(riverSurface.x*.15+riverSurface.y*.55);
+        float textureBand=sin(riverSurface.y*6.6+crosswind*2.8)*sin(riverSurface.x*.80);
+        float reflection=.5+.5*sin(riverSurface.x*.105+sin(riverSurface.y*.31));
+        diffuseColor.rgb *= .97 + reflection*.09 + textureBand*.023;`);
+    };
+    const water=new THREE.Mesh(waterGeo,riverPaint);
     scene.add(water);
   }
   const waterY = x => terrain.heightAt(x, riverZ(x)) + 0.9;
@@ -173,7 +187,7 @@ export function createWorld(canvas, { low, foliageImage, groundImage }) {
   }
 
   // ---------- 수목 (인스턴싱) ----------
-  const trees = buildVegetation(terrain, { low, cutPlanes, foliageImage });
+  const trees = buildVegetation(terrain, { low, cutPlanes, foliageImage, understoryImage });
   trees.forEach(m => scene.add(m));
 
   // ---------- 경계선 (남방한계선·군사분계선·북방한계선) ----------

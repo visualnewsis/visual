@@ -2,7 +2,7 @@
 // 공 하나짜리 나무 대신, 불규칙한 수관 덩어리·줄기·높이별 음영(가짜 AO)으로 저고도에서도 자연스럽게 보이게 한다.
 import * as THREE from './three.js?v=20261001-12';
 import { W, forestMask, riverZ, roadX, wallZ, rng, smooth, noise } from './terrain.js?v=20261027-forest3';
-import { createTreeDetail } from './tree-detail.js?v=20261027-forest3';
+import { createTreeDetail } from './tree-detail.js?v=20261212-understory';
 
 const V = new THREE.Vector3();
 
@@ -130,9 +130,9 @@ function foliageCards(seed, low, con, solid, sparse = false) {
   for(let i=0;i<count;i++){
     // 수관 부피 안에 중심을 흩고, 침엽수는 위로 갈수록 작게 해 원뿔 실루엣을 유지한다.
     const a=i*2.4+R()*0.4,level=(i+R())/count;
-    const y=con?0.85+level*1.75:1.15+level*0.8;
-    const radius=con?0.22*(1-level*0.6)*Math.sqrt(R()):0.55*Math.sqrt(R())*(1-Math.abs(level-0.45)*0.6);
-    const size=con?1.15*(1-level*0.62):0.85+R()*0.45;
+    const y=con?.68+level*1.90:.95+level*.98;
+    const radius=con?.34*(1-level*.74)*Math.sqrt(R()):.69*Math.sqrt(R())*(1-Math.abs(level-.45)*.56);
+    const size=con?1.22*(1-level*.66):.88+R()*.51;
     const rotation=R()*6.283;
     // 원경도 동일 나무의 하·중·상부 카드를 그대로 쓴다. 별도 군집으로 교체하지 않는다.
     if(!sparse||baseCards.has(i))parts.push(paint(card(Math.cos(a)*radius,y,Math.sin(a)*radius,size,size*(con?1.05:0.92),rotation),'#ffffff',0.4,2.7,0.78+level*0.06,1.08));
@@ -160,7 +160,47 @@ function distantCrown(seed, con) {
   return merge(parts);
 }
 
-export function buildVegetation(terrain, { low, cutPlanes, foliageImage }) {
+// Narrow, tapered blades follow an outward arc from a shared base.
+export function grassTuft(bladeCount) {
+  const positions=[], colors=[], indices=[];
+  const base=new THREE.Color('#646b36'), tip=new THREE.Color('#8f925e');
+  const color=new THREE.Color();
+  for(let blade=0;blade<bladeCount;blade++){
+    const angle=blade*2.39996, spread=.27+(blade%4)*.09;
+    const height=.36+(blade%5)*.075, width=.021+(blade%3)*.009;
+    const dx=Math.cos(angle), dz=Math.sin(angle), first=positions.length/3;
+    for(let segment=0;segment<=3;segment++){
+      const t=segment/3, bend=.025+spread*t*t, y=height*(t-.26*t*t);
+      const half=width*(1-.985*t);
+      color.copy(base).lerp(tip,t*.75+(blade%4)*.07);
+      positions.push(dx*bend-dz*half,y,dz*bend+dx*half,dx*bend+dz*half,y,dz*bend-dx*half);
+      colors.push(color.r,color.g,color.b,color.r,color.g,color.b);
+      if(segment>0){
+        const i=first+segment*2;
+        indices.push(i-2,i-1,i,i-1,i+1,i);
+      }
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function understoryCards(variant) {
+  const parts = [[-.24,.31,-.17,1.44,.67],[.19,.36,.14,1.60,.75]].map(([x,y,z,w,h],i)=>{
+    const geo=card(x,y,z,w,h,0);
+    const uv=geo.attributes.uv;
+    const tile=(variant+i*2)%4;
+    for(let n=0;n<uv.count;n++) uv.setXY(n,(uv.getX(n)+tile%2)/2,(uv.getY(n)+1-Math.floor(tile/2))/2);
+    return paint(geo,'#ffffff',0,.7,.82,1.04);
+  });
+  return merge(parts);
+}
+
+export function buildVegetation(terrain, { low, cutPlanes, foliageImage, understoryImage }) {
   const R = rng(27);
   const target = low ? 11000 : 22000;
   const items = [];
@@ -207,16 +247,8 @@ export function buildVegetation(terrain, { low, cutPlanes, foliageImage }) {
   // 가지가 읽히는 이동로 주변에만 상세 줄기를 둔다. 수관은 전 거리에서 고정된다.
   const stemNear = t => Math.abs(t.x)<(low?50:80)&&t.z>-230&&t.z<245;
   const geoC = Array.from({ length: nC }, (_, i) => conifer(203 + i * 17, low));
-  // 납작하고 갈라진 하층 식생. 기존 구형 관목 대신 잎 묶음을 하나의 모델로 합친다.
-  const under = [];
-  for (let i = 0; i < 8; i++) {
-    const a = i * 2.4;
-    under.push(paint(place(flat(new THREE.ConeGeometry(0.13, 0.65, 3, 1, true)), Math.cos(a) * 0.3, 0.24, Math.sin(a) * 0.3, 1, 0.7 + (i % 3) * 0.15, 1, a), '#ffffff', 0, 0.65, 0.55, 1));
-  }
-  const geoS = merge(under);
   const broadCols = ['#5a7741', '#64793f', '#4f6b3c', '#6f7f46', '#58723f', '#617448', '#7c8247', '#4c6639'].map(h => new THREE.Color(h));
   const conCols = ['#3c5739', '#43603d', '#375036', '#4a5f3f'].map(h => new THREE.Color(h));
-  const shrubCols = ['#566b3a', '#5f723d', '#4e6236', '#677440'].map(h => new THREE.Color(h));
 
   const meshes = [];
   const treeDetail=createTreeDetail({low,cutPlanes});
@@ -234,7 +266,7 @@ export function buildVegetation(terrain, { low, cutPlanes, foliageImage }) {
         'mvPosition = modelViewMatrix * mvPosition;','mvPosition.xy += corner * bbScale;','gl_Position = projectionMatrix * mvPosition;'].join('\n'));
   };
   leafMat.customProgramCacheKey=()=>'leaf-billboard';
-  const leafColors=['#e7efda','#c9e2d3','#f1e5bb','#d4dfbb','#e7d8aa','#d2e6dd','#d9e7c2','#eee7cd'].map(c=>new THREE.Color(c));
+  const leafColors=['#d6e4d6','#b2cabd','#f4e7b9','#cbdcb0','#dbcf9b','#b9d4bd','#d4e0bd','#eeebcb'].map(c=>new THREE.Color(c));
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pos = new THREE.Vector3(), scl = new THREE.Vector3(), col = new THREE.Color();
   const make = (geo, list, colors, scaleFn, material) => {
     if (!list.length) return;
@@ -270,16 +302,39 @@ export function buildVegetation(terrain, { low, cutPlanes, foliageImage }) {
     make(foliageCards(501+v*17,low,true,!foliageImage),mine.filter(near),foliageImage?leafColors:conCols,scale,leafMat);
     make(treeDetail.geometry,mine.filter(stemNear),white,scale,treeDetail.material);
   }
-  make(geoS, shrubs, shrubCols, (t, s) => { const k = 0.6 + t.b * 0.6; s.set(k * (1 + t.c * 0.4), k * (0.9 + t.a * 0.5), k); });
+  const lowGrowthScale=(t,s)=>{
+    const k=.72+t.b*.70;
+    s.set(k,k,k);
+  };
+  if(understoryImage){
+    const map=new THREE.Texture(understoryImage);
+    map.colorSpace=THREE.SRGBColorSpace;
+    map.anisotropy=2;
+    map.needsUpdate=true;
+    const paint=new THREE.MeshPhongMaterial({
+      map,vertexColors:true,side:THREE.DoubleSide,alphaTest:.32,shininess:2,
+      emissive:'#ffffff',emissiveMap:map,emissiveIntensity:.12,clippingPlanes:cutPlanes,clipIntersection:true,
+    });
+    paint.onBeforeCompile=leafMat.onBeforeCompile;
+    paint.customProgramCacheKey=leafMat.customProgramCacheKey;
+    for(let i=0;i<4;i++){
+      make(understoryCards(i),shrubs.filter(t=>Math.floor(t.a*4)===i),leafColors,lowGrowthScale,paint);
+    }
+  }else{
+    const paint=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,clippingPlanes:cutPlanes,clipIntersection:true});
+    make(grassTuft(9),shrubs,white,lowGrowthScale,paint);
+  }
   // 수관 아래의 부드러운 접지 음영. 실시간 shadow map 없이 1개 draw call.
   const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d');
   const grad=ctx.createRadialGradient(32,32,3,32,32,30);grad.addColorStop(0,'rgba(64,74,53,.09)');grad.addColorStop(.5,'rgba(64,74,53,.035)');grad.addColorStop(1,'rgba(64,74,53,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
   // 항공 시점에서도 나무가 지형에 접지되도록 원경까지 같은 한 번의 인스턴스 draw call.
-  const shadowMap=new THREE.CanvasTexture(c),shadowItems=items.filter((t,i)=>near(t)&&i%2===0);
+  const shadowMap=new THREE.CanvasTexture(c),treeShadows=items.filter((t,i)=>near(t)&&i%2===0);
+  const shadowItems=treeShadows.concat(shrubs);
   // 평면 그림자가 굴곡진 지표를 관통하면 검은 삼각 조각이 생긴다. 각 꼭짓점을 지표에 붙인다.
   const shadowP=new Float32Array(shadowItems.length*27),shadowUV=new Float32Array(shadowItems.length*18),shadowI=new Uint32Array(shadowItems.length*24);
   shadowItems.forEach((t,i)=>{
-    const r=1.9+t.b*1.6,cx=t.x+.18*r,cz=t.z-.22*r;
+    const r=i<treeShadows.length?2.1+t.b*1.6:1.1+t.b*.75;
+    const cx=t.x+.18*r,cz=t.z-.22*r;
     for(let v=0;v<3;v++)for(let u=0;u<3;u++){
       const x=cx+(u-1)*r*.55,z=cz+(v-1)*r*.8,k=i*9+v*3+u;
       shadowP.set([x,terrain.heightAt(x,z)+.09,z],k*3);shadowUV.set([u/2,v/2],k*2);
