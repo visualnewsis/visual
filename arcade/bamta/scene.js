@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import {ROOMS} from './mission.js';
-import {createPerson} from './actors.js?v=20261025-mesh1';
+import {createPerson} from './actors.js?v=20261212-toys';
 import {dressInterior} from './interior.js?v=20261025-mesh1';
 import {createOfficeProps} from './props.js?v=20261212-desk';
 
@@ -44,7 +44,10 @@ export function buildScene(scene,art={}){
     if(office){const frameMat=mat('#687f78',{roughness:.85,metalness:.1});box(x+.5,3.079,z,1,.018,.017,frameMat);box(x,3.079,z+.5,.017,.018,1,frameMat);}
     for(const [dx,dz]of [[1,0],[-1,0],[0,1],[0,-1]])if(!cells.has(`${x+dx},${z+dz}`)){
       const xx=x+.5+dx*.5,zz=z+.5+dz*.5;
-      box(xx,1.55,zz,dx?.12:1,3.1,dz?.12:1,lobby?mat('#e1ded2',{map:stoneMap,roughness:.79}):cream);
+      if(dx===-1 && xx===-8 && z>=-5 && z<9){
+        box(xx,.365,zz,.15,.73,1,cream);
+        box(xx,2.985,zz,.15,.23,1,cream);
+      }else box(xx,1.55,zz,dx?.12:1,3.1,dz?.12:1,lobby?mat('#e1ded2',{map:stoneMap,roughness:.79}):cream);
       box(xx,.065,zz,dx?.15:1,.13,dz?.15:1,black);
       if(!office)box(xx-dx*.08,2.97,zz-dz*.08,dx?.055:1,.045,dz?.055:1,bright);
     }
@@ -66,10 +69,39 @@ export function buildScene(scene,art={}){
   // Long frosted mint-glass partition with real frame depth, leaving entrance open.
   for(let z=-1;z<10;z+=2){box(7,1.54,z,.055,3.05,1.97,glass);box(7,1.53,z-1,.075,3.07,.035,silver);for(let y=1.3;y<2.1;y+=.18)box(6.962,y,z,.007,.007,1.96,white);}
   box(7,.04,4.5,.12,.08,11,silver);box(7,3.06,4.5,.12,.08,11,silver);
-  // Window wall and softened daylight behind workstations.
-  const skyline=canvasTexture((c,w,h)=>{c.fillStyle='#193743';c.fillRect(0,0,w,h);for(let i=0;i<40;i++){const x=i*27-15,height=65+random()*170;c.fillStyle=i%2?'#122b34':'#102832';c.fillRect(x,h-height,24,height);for(let y=h-height+9;y<h-10;y+=11)for(let xx=x+4;xx<x+23;xx+=7)if(random()>.5){c.fillStyle=random()>.5?'#c1c490':'#578e93';c.fillRect(xx,y,3,5);}}},1024,256);
-  box(-7.91,1.8,2,.03,2.1,14,mat('#c1d4c8',{map:skyline,emissiveMap:skyline,emissive:'#a4c4d0',emissiveIntensity:.65,roughness:.7}));
-  for(let z=-4;z<10;z+=2){box(-7.85,1.8,z,.08,2.2,.055,silver);for(let k=0;k<18;k++)box(-7.77,2.76-k*.07,z+.8,.02,.018,1.5,white);}
+  // Distant roofs share a horizon. The opposite parapet and window frames
+  // have real depth, so moving along the newsroom changes their alignment.
+  const horizon=new T.SphereGeometry(40,96,48);
+  const skyUV=horizon.attributes.uv;
+  for(let i=0;i<skyUV.count;i++){
+    const height=horizon.attributes.position.getY(i);
+    skyUV.setXY(i,skyUV.getX(i)*3+.14,T.MathUtils.clamp(.58+height/31,.002,.998));
+  }
+  art.city.wrapS=T.MirroredRepeatWrapping;
+  const outside=new T.Mesh(horizon,new T.MeshBasicMaterial({map:art.city,side:T.BackSide,fog:false,toneMapped:false}));
+  outside.position.set(-4,1.55,2);scene.add(outside);
+  const coping=mat('#687077'),tar=mat('#464e53'),vent=mat('#667071');
+  for(const [z,length,top] of [[-11,11,-2.35],[3,13,-2.8],[17,10,-2.55]]){
+    box(-20,top-4,z,9,8,length,tar);
+    box(-15.52,top+.13,z,.14,.26,length,coping);
+    box(-20,top+.13,z-length/2,9,.26,.15,coping);
+    box(-19,top+.44,z-1.4,1.8,.88,1.25,vent);
+    for(let i=0;i<8;i++)box(-18.08,top+.18+i*.08,z-1.4,.04,.027,1.04,tar);
+    cyl(-21,top+.72,z+2,.13,1.44,vent);
+    cyl(-21,top+1.43,z+2,.19,.08,coping);
+  }
+  const frame=mat('#718079',{metalness:.36,roughness:.48});
+  box(-7.93,.74,2,.24,.055,14.08,frame);
+  box(-7.94,2.86,2,.14,.05,14.08,frame);
+  for(let bay=0;bay<=7;bay++){
+    const z=-5+bay*2;
+    box(-7.94,1.80,z,.12,2.12,.048,frame);
+    if(bay===7)break;
+    const slats=[6,8,5,4,7,5,6][bay];
+    box(-7.85,2.81,z+1,.072,.068,1.93,frame);
+    for(let k=0;k<slats;k++)box(-7.83,2.75-k*.055,z+1,.044,.012,1.91,silver);
+    for(const dz of [.27,1.73])box(-7.83,2.77-slats*.0275,z+dz,.008,slats*.055,.008,frame);
+  }
   const screenTex=canvasTexture((c,w,h)=>{c.fillStyle='#122d43';c.fillRect(0,0,w,h);const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#17446d');g.addColorStop(1,'#357e87');c.fillStyle=g;c.fillRect(0,0,w,h);c.fillStyle='#e4eef0';c.fillRect(32,35,450,235);c.fillStyle='#1a3545';c.font='bold 22px sans-serif';c.fillText('VISUAL NEWSIS',50,70);c.fillStyle='#ccd6da';for(let i=0;i<7;i++)c.fillRect(50,95+i*20,300-i%3*35,8);c.fillStyle='#ec7c35';c.fillRect(380,100,70,120);c.fillStyle='#101922';c.fillRect(0,h-22,w,22);},512,320);
   const screenMat=new T.MeshStandardMaterial({map:screenTex,emissiveMap:screenTex,emissive:'#ffffff',emissiveIntensity:.4,roughness:.3});
   // A legible newsroom desktop, with columns, a photo block, and a late-shift clock.
@@ -144,10 +176,10 @@ export function buildScene(scene,art={}){
   // Instanced furniture and architectural parts; materials are reused throughout.
   const matrix=new T.Matrix4();for(const [m,items]of batches){const o=new T.InstancedMesh(unit,m,items.length);items.forEach(([x,y,z,w,h,d],i)=>{matrix.makeScale(w,h,d);matrix.setPosition(x,y,z);o.setMatrixAt(i,matrix);});o.receiveShadow=true;o.castShadow=!m.transparent;scene.add(o);}
   function person(options){
-    return createPerson(options,scene,art);
+    return createPerson(options,scene);
   }
   const woman=person({female:true,x:10.4,z:-4,id:'office',dialogue:'office'}),coworker=person({x:11.7,z:-12.5,id:'hallway',dialogue:'hallway'}),boss=person({boss:true,x:22.5,z:-26.7,id:'director'});boss.group.visible=false;boss.group.rotation.y=Math.PI;
-  const workers=[person({female:true,profile:'staff',seated:true,x:-4.8,z:5.58,id:'writer',dialogue:'writing'}),person({profile:'light',seated:true,x:-4.8,z:.68,id:'photo',dialogue:'photos'}),person({female:true,profile:'staff',seated:true,x:4,z:.68,id:'desk',dialogue:'desk'})];
+  const workers=[person({profile:'writer',seated:true,x:-4.8,z:5.58,id:'writer',dialogue:'writing'}),person({profile:'light',seated:true,x:-4.8,z:.68,id:'photo',dialogue:'photos'}),person({profile:'writer',seated:true,x:4,z:.68,id:'desk',dialogue:'desk'})];
   workers.forEach(n=>n.group.rotation.y=Math.PI);
   return {colliders,doors,leftDoor,rightDoor,woman,coworker,boss,workers,callPanel,mat,box,person};
 }

@@ -1,22 +1,25 @@
 import * as T from './vendor/three.module.min.js';
 
 export const art={};
-const sources={leaves:'foliage.webp',materials:'materials.webp',screen:'newsroom-screen.webp',evening:'evening-photo.webp'};
+const sources={leaves:'foliage.webp',materials:'materials.webp',screen:'newsroom-screen.webp',evening:'evening-photo.webp',city:'chungmuro-dusk.webp'};
 
 // Load and share a small set of generated textures instead of duplicating large assets.
 export async function prepareArt(){
   const loader=new T.TextureLoader();let complete=0;
+  const markLoaded=()=>{
+    const button=document.querySelector('#start');complete++;
+    if(button)button.textContent=`시각 자산 불러오는 중 · ${complete}/${Object.keys(sources).length}`;
+  };
   await Promise.all(Object.entries(sources).map(async([name,file])=>{
     let texture;
     try {
       texture=await loader.loadAsync(new URL(`./assets/art-v2/${file}`,import.meta.url).href);
     } catch(error) {
-      if(name==='evening')return;
+      if(name==='evening'){markLoaded();return;}
       throw error;
     }
     texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
-    art[name]=texture;complete++;
-    const button=document.querySelector('#start');if(button)button.textContent=`시각 자산 불러오는 중 · ${complete}/${Object.keys(sources).length}`;
+    art[name]=texture;markLoaded();
   }));
   // The atlas is sampled into four independent, repeatable albedo surfaces.
   for(const [i,name]of ['stone','steel','wood','plastic'].entries()){

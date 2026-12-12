@@ -1,6 +1,6 @@
 {
-  "release": "20261025-mesh1",
+  "release": "20261212-toys",
   "deployment": 2,
-  "features": ["fictional-volumetric-heads", "polite-hallway-dialogue"],
+  "features": ["procedural-newsroom-toys", "skinned-limbs", "casual-coworker-dialogue", "exterior-parallax"],
   "portraitTextures": false
 }

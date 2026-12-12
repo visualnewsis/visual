@@ -1,58 +1,196 @@
 import * as T from './vendor/three.module.min.js';
 
-// Entirely geometric fictional faces. No portraits, alpha cards or image maps.
-const sphere=new T.SphereGeometry(1,32,24);
-const g=(x,y,cx,cy,sx,sy)=>Math.exp(-(((x-cx)/sx)**2+((y-cy)/sy)**2));
-function material(color,roughness=.65,extra={}){return new T.MeshStandardMaterial({color,roughness,...extra});}
-function add(parent,geometry,mat,name){const m=new T.Mesh(geometry,mat);m.name=name;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
-function ellipsoid(parent,mat,p,s,name){const m=add(parent,sphere,mat,name);m.position.set(...p);m.scale.set(...s);return m;}
-function tube(parent,points,r,mat,name){return add(parent,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),32,r,7,false),mat,name);}
-function lock(parent,points,width,depth,mat,name){const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));return surface(parent,36,10,(u,v)=>{const p=curve.getPoint(u),t=curve.getTangent(u),radial=p.clone().normalize(),across=new T.Vector3().crossVectors(t,radial).normalize(),normal=new T.Vector3().crossVectors(across,t).normalize(),taper=Math.pow(Math.sin(Math.PI*(.015+u*.98)),.42),angle=v*Math.PI*2;return p.addScaledVector(across,Math.cos(angle)*width*taper).addScaledVector(normal,Math.sin(angle)*depth*taper).toArray();},mat,name);}
-function surface(parent,columns,rows,point,mat,name){const positions=[],indices=[];for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++)positions.push(...point(i/columns,j/rows));for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){const a=j*(columns+1)+i,b=a+columns+1;indices.push(a,a+1,b,b,a+1,b+1);}const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setIndex(indices);geometry.computeVertexNormals();return add(parent,geometry,mat,name);}
-
-export function createFictionalHead(head,{female=false,boss=false,profile=''}={}){
-  const mature=boss,variant=profile==='staff'?1:profile==='light'?2:0;
-  const tone=new T.Color(female?(variant?'#cda68f':'#d9b59d'):boss?'#c8a18a':'#cea98f');
-  const skin=material(tone,.63),warm=material(tone.clone().multiplyScalar(.86),.7),hair=material(boss?'#363432':female?'#282322':'#252b2c',.82),hairFine=material(boss?'#59554f':'#383331',.87);
-  const rx=female?.083:boss?.09:.086,ry=female?.122:boss?.128:.125,rz=female?.085:.089;
-  const jaw=female?.86:boss?1:.94;
-  function width(y){return rx*(y<-.02?T.MathUtils.lerp(jaw,1,T.MathUtils.clamp((y+.115)/.095,0,1)):1);}
-  function sculpt(x,y){return .018*g(x,y,0,-.006,.009,.028)+.015*g(x,y,0,-.027,.011,.010)+.004*(g(x,y,-.012,-.028,.006,.007)+g(x,y,.012,-.028,.006,.007))-.008*(g(x,y,-.034,.019,.022,.013)+g(x,y,.034,.019,.022,.013))+.005*(g(x,y,-.044,-.016,.024,.025)+g(x,y,.044,-.016,.024,.025))+.004*g(x,y,0,-.052,.027,.017)+.007*g(x,y,0,-.090,.033,.018);}
-  function depth(x,y){return rz*Math.sqrt(Math.max(.001,1-(x/width(y))**2-(y/ry)**2))+sculpt(x,y);}
-  // Closed spherical topology, with a continuous nose bridge, tip, cheek and jaw.
-  const skull=surface(head,88,64,(u,v)=>{const theta=u*Math.PI*2,phi=v*Math.PI,originalY=Math.cos(phi)*ry,y=originalY<-.09?-.09+(originalY+.09)*.65:originalY,x=Math.sin(phi)*Math.sin(theta)*width(y),front=Math.cos(theta),z=Math.sin(phi)*front*rz;return [x,y,z+Math.max(0,front)**8*sculpt(x,y)];},material('#ffffff',.63,{vertexColors:true,side:T.DoubleSide}),'closed-sculpted-skull');
-  const a=skull.geometry.attributes.position,colors=[];for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i),z=a.getZ(i),flush=(g(x,y,-.043,-.025,.026,.021)+g(x,y,.043,-.025,.026,.021))*.10*Math.max(0,z/rz);const c=tone.clone().lerp(new T.Color('#b97770'),flush);colors.push(c.r,c.g,c.b);}skull.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  const eyes=[];const white=material('#e9e4da',.37),iris=material(boss?'#3c3328':'#302c26',.45),pupil=material('#111616',.32),lash=material('#443a32',.85);
-  for(const side of [-1,1]){
-    const ex=side*.034,ey=boss?.021:.023,ew=female?.0175:.017,eh=female?.0065:.0058;
-    const eye=new T.Group();eye.position.set(ex,ey,0);head.add(eye);eyes.push(eye);
-    function boundary(q,upper){return (upper?eh:-eh*.70)*Math.pow(Math.max(0,1-q*q),.72)+side*q*.001;}
-    surface(eye,22,8,(u,v)=>{const q=u*2-1,x=ex+q*ew,y=ey+T.MathUtils.lerp(boundary(q,false),boundary(q,true),v);return [x-ex,y-ey,depth(x,y)+.0015+.0055*(1-q*q)*Math.sin(v*Math.PI)];},white,'curved-almond-sclera');
-    const iz=depth(ex,ey)+.0074;
-    ellipsoid(eye,iris,[0,0,iz],[.0059,.0059,.0013],'iris-volume');ellipsoid(eye,pupil,[0,0,iz+.0012],[.0024,.0027,.0007],'pupil-volume');
-    ellipsoid(eye,material('#fff7e6',.18),[-.0017,.0019,iz+.0024],[.0009,.0009,.0003],'eye-catchlight');
-    for(const upper of [false,true]){const points=Array.from({length:19},(_,i)=>{const q=i/9-1,x=ex+q*ew,y=ey+boundary(q,upper);return [x-ex,y-ey,depth(x,y)+.0025];});tube(eye,points,upper?.0017:.0013,skin,upper?'upper-eyelid':'lower-eyelid');if(upper)tube(eye,points.map(([x,y,z])=>[x,y-.0005,z+.0012]),female?.0007:.0005,lash,'eyelash-rim');}
-    const browY=ey+.019;
-    surface(head,20,3,(u,v)=>{const q=u*2-1,x=ex+q*(ew+.001),y=browY+Math.sin(u*Math.PI)*.0045+side*q*.0015+(v-.5)*(.0035*Math.sin(u*Math.PI)+.0005);return [x,y,depth(x,y)+.0016];},hair,'sculpted-eyebrow');
-    if(mature)tube(head,Array.from({length:12},(_,i)=>{const x=ex+(i/11*2-1)*.015,y=ey-.014;return [x,y,depth(x,y)+.0004];}),.00045,warm,'under-eye-crease');
-    // Ears have a shell, concha and raised helix, visible from side and rear.
-    const ear=new T.Group();ear.position.set(side*(rx-.002),-.004,-.010);head.add(ear);
-    ellipsoid(ear,skin,[side*.003,0,0],[.012,.024,.014],'ear-shell');ellipsoid(ear,warm,[side*.011,.001,.002],[.0028,.013,.008],'ear-concha');
-    tube(ear,Array.from({length:27},(_,i)=>{const t=i/26*Math.PI*1.8-.3;return [side*(.009+.002*Math.cos(t)),Math.cos(t)*.020,Math.sin(t)*.011];}),.0022,skin,'ear-helix');ellipsoid(ear,skin,[side*.007,-.018,.002],[.008,.009,.008],'ear-lobe');
+const inks=new Map();
+export function clay(hex){
+  if(!inks.has(hex)){
+    const color=new T.Color(hex);
+    inks.set(hex,new T.MeshStandardMaterial({
+      color,emissive:color,emissiveIntensity:.36,roughness:.76,envMapIntensity:.08
+    }));
   }
-  // Tiny dark recesses under the integrated nasal tip, not painted nostrils.
-  for(const side of [-1,1]){const x=side*.009,y=-.031;const n=ellipsoid(head,material('#765646',.95),[x,y,depth(x,y)+.0002],[.003,.0014,.0019],'nostril-recess');n.rotation.x=-.35;}
-  const lip=material(female?'#ad786e':'#a17c6d',.73),seam=material('#785c53',.93),mouthY=-.055;
-  function mouth(q){return mouthY+.0022*q*q;}
-  for(const upper of [false,true])surface(head,32,5,(u,v)=>{const q=u*2-1,x=q*.022,full=Math.pow(Math.max(0,1-q*q),.65),border=upper?(.0032+.0012*Math.cos(q*Math.PI*3))*full:-.0045*full,y=mouth(q)+border*v;return [x,y,depth(x,y)+.0008+.0025*Math.sin(v*Math.PI)*full];},lip,upper?'upper-lip-volume':'lower-lip-volume');
-  tube(head,Array.from({length:25},(_,i)=>{const q=i/12-1,x=q*.022,y=mouth(q);return [x,y,depth(x,y)+.0015];}),.0006,seam,'closed-mouth-line');
-  // Scalp cap wraps all the way around the skull. The hairline has a small part.
-  function cap(u,v,extra=0){const t=u*Math.PI*2,cos=Math.cos(t),front=(cos+1)/2,forehead=T.MathUtils.smoothstep(cos,.05,.7);let limit=T.MathUtils.lerp(female?2.35:1.83,female?1.03:boss?1.08:1.02,forehead);limit+=.018*Math.sin(t*2+.6)+forehead*(female?.065*Math.cos(t*3):.10*Math.sin(t*2+.6));const phi=v*limit,ripple=.0004*Math.sin(t*22+phi*7)*Math.sin(phi),inflate=.006+ripple+extra;let y=Math.cos(phi)*(ry+.006),x=Math.sin(phi)*Math.sin(t)*(rx+inflate),z=Math.sin(phi)*Math.cos(t)*(rz+inflate);if(!female){y+=.014*Math.sin(phi)*Math.max(0,cos)*Math.max(0,Math.sin(t+.7));}if(female){const back=Math.max(0,1-front**3);y-=Math.max(0,v-.53)*.18*back;x*=1+v*.04;z-=v*v*.012;}return [x,y,z];}
-  surface(head,72,38,(u,v)=>cap(u,v),new T.MeshStandardMaterial({color:hair.color,roughness:.83,side:T.DoubleSide}),'volumetric-hair-cap');
-  for(let i=0;i<24;i++){const u=(i+.5)/24;const points=Array.from({length:17},(_,j)=>cap(u+.022*Math.sin(j/16*Math.PI),.10+j/16*.88,.0004));tube(head,points,.0004,i%5===0?hairFine:hair,'hair-sculpt-ridge');}
-  for(let i=0;i<9;i++){const start=(i-4)*.025;const points=Array.from({length:15},(_,j)=>{const t=j/14;return cap(start+.12*Math.sin(t*Math.PI*.8),.98-t*.83,.0018);});lock(head,points,female?.0045:.0065,.0025,i%3===0?hairFine:hair,'swept-hair-lock');}
-  if(female)for(const side of [-1,1]){lock(head,[[side*.072,.069,.038],[side*.086,.018,.030],[side*.089,-.077,.003],[side*.084,-.174,-.028]],.012,.006,hair,'tapered-temple-lock');}
-  if(boss){const frame=material('#5c5147',.44,{metalness:.45});for(const side of [-1,1]){const points=Array.from({length:49},(_,i)=>{const t=i/48*Math.PI*2,x=side*.034+Math.cos(t)*.025,y=.022+Math.sin(t)*.017;return [x,y,depth(x,y)+.012];});tube(head,points,.0012,frame,'glasses-rim');tube(head,[[side*.057,.026,.081],[side*.080,.027,.020],[side*.089,.016,-.017]],.0013,frame,'glasses-temple');}tube(head,[[-.009,.025,.101],[0,.029,.108],[.009,.025,.101]],.0012,frame,'glasses-bridge');}
-  head.userData.fictional=true;head.userData.full3D=true;
-  return eyes;
+  return inks.get(hex);
+}
+
+const sphere=new T.SphereGeometry(1,32,22);
+export function part(parent,geometry,material,x=0,y=0,z=0){
+  const item=new T.Mesh(geometry,material);
+  item.position.set(x,y,z);
+  item.castShadow=true;
+  parent.add(item);
+  return item;
+}
+export function oval(parent,material,x,y,z,w,h,d){
+  const item=part(parent,sphere,material,x,y,z);
+  item.scale.set(w,h,d);
+  return item;
+}
+export function stroke(parent,material,points,radius){
+  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+  const geometry=new T.TubeGeometry(curve,Math.max(12,points.length*2),radius,8,false);
+  return part(parent,geometry,material);
+}
+
+const roundPower=(v,k)=>Math.sign(v)*Math.pow(Math.abs(v),k);
+const width=.274,height=.246,depth=.235,power=.83;
+function roundHead(){
+  const geo=new T.SphereGeometry(1,64,48),pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    pos.setXYZ(i,roundPower(pos.getX(i),power)*width,roundPower(pos.getY(i),power)*height,roundPower(pos.getZ(i),power)*depth);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+const faceShape=roundHead();
+function faceZ(x,y){
+  const k=2/power;
+  return depth*Math.pow(Math.max(.001,1-(Math.abs(x)/width)**k-(Math.abs(y)/height)**k),1/k);
+}
+
+// Sweep a soft, tapered oval along each parting. The cross section has
+// thickness even at the temples when seen in profile.
+function curl(head,material,points,span,thickness){
+  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+  const verts=[],indices=[],n=24;
+  for(let row=0;row<=n;row++){
+    const t=row/n,p=curve.getPoint(t),along=curve.getTangent(t);
+    const normal=p.clone().normalize();
+    const across=new T.Vector3().crossVectors(along,normal).normalize();
+    normal.crossVectors(across,along).normalize();
+    const taper=Math.pow(Math.sin(Math.PI*t),.55)*(1.17-.37*t);
+    for(let i=0;i<16;i++){
+      const angle=i*Math.PI/8;
+      const v=p.clone().addScaledVector(across,span*taper*Math.sin(angle))
+        .addScaledVector(normal,thickness*taper*Math.cos(angle));
+      verts.push(v.x,v.y,v.z);
+      if(row){
+        const a=(row-1)*16+i,b=(row-1)*16+(i+1)%16;
+        indices.push(a,b,a+16,b,b+16,a+16);
+      }
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  return part(head,geo,material);
+}
+
+function hairstyle(head,hair,id){
+  const bob=id==='office',parted=bob||id==='writer',director=id==='director';
+  const cap=faceShape.clone(),pos=cap.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    const fringe=T.MathUtils.smoothstep(z,.02,.16);
+    // Draw the front hem upwards, leaving a continuous back and crown.
+    const hem=.13+.06*fringe+(bob ? .050 : 0)*Math.exp(-((x/.085)**2));
+    const low=T.MathUtils.smoothstep(-y,-.14,height);
+    pos.setXYZ(i,x*1.096,y*1.09+.021+low*hem*fringe,z*1.10-.045-low*.12*fringe);
+  }
+  cap.computeVertexNormals();
+  part(head,cap,hair);
+  if(bob){
+    oval(head,hair,0,-.060,-.150,.305,.272,.144);
+    for(const s of [-1,1]){
+      const lock=oval(head,hair,s*.250,-.037,-.023,.069,.252,.158);
+      lock.rotation.z=s*.086;
+    }
+  }
+  if(parted){
+    for(const s of [-1,1]){
+      const drop=bob ? .018 : .052;
+      curl(head,hair,[
+        [-.016,.269,-.045],[s*.071,.248,.101],[s*.117,.172,.196],
+        [s*.204,.109-drop,.175],[s*.269,-.022,.068]
+      ],bob ? .091 : .098,.050);
+      if(!bob)curl(head,hair,[[s*.064,.251,.055],[s*.047,.177,.191],[s*.092,.104,.233],[s*.145,.044,.208]],.055,.032);
+    }
+  }else{
+    const count=director?3:5;
+    for(let i=0;i<count;i++){
+      const x=(i/(count-1)-.5)*.390;
+      const end=director ? .113 : .059+.016*Math.cos(i*2.4);
+      const sweep=id==='desk' ? -.038 : .044;
+      curl(head,hair,[
+        [x*.50-sweep,.252,.011],[x*.80-sweep,.211,faceZ(x*.8,.18)],
+        [x,.131,faceZ(x,.131)+.008],[x+sweep,end,faceZ(x+sweep,end)-.008]
+      ],director ? .100 : .073,.046);
+    }
+  }
+  if(bob){
+    // The pin sits on the outer curl, clear of the curved fringe.
+    const pin=new T.Group();
+    pin.position.set(.205,.123,.218);
+    pin.rotation.set(-.34,.61,-.22,'YXZ');
+    head.add(pin);
+    const petal=clay('#fff2ca');
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5;
+      oval(pin,petal,.026*Math.sin(a),.026*Math.cos(a),0,.016,.022,.012).rotation.z=-a;
+    }
+    oval(pin,clay('#ffab32'),0,0,.010,.020,.020,.013);
+  }else if(id==='writer'||id==='hallway'){
+    curl(head,hair,[[-.054,.243,0],[-.022,.293,.014],[.033,.313,.021],[.078,.311,.02]],.029,.024);
+  }
+}
+
+const ink=clay('#302432'),shine=new T.MeshBasicMaterial({color:'#fff7de'});
+function glasses(head,material,boss){
+  const r=boss ? .076 : .068;
+  for(const side of [-1,1]){
+    const rim=part(head,new T.TorusGeometry(r,.008,10,44),material,side*.098,-.035,.244);
+    rim.scale.y=boss ? .78 : .96;
+    rim.rotation.y=side*.20;
+    stroke(head,material,[[side*(.098+r),-.033,.231],[side*.23,-.025,.174],[side*.277,-.016,.052]],.006);
+  }
+  stroke(head,material,[[-(.098-r),-.03,.258],[0,-.023,.262],[.098-r,-.03,.258]],.006);
+}
+
+export function createToyHead(head,id,skin){
+  const boss=id==='director',bob=id==='office';
+  const hair=clay({office:'#392c3b',hallway:'#663f32',writer:'#303047',photo:'#603729',desk:'#392333',director:'#595466'}[id]);
+  part(head,faceShape,skin).name='face';
+  hairstyle(head,hair,id);
+  const eyes=[],smilingEyes=[];
+  for(const side of [-1,1]){
+    oval(head,skin,side*.274,-.041,.025,.039,.053,.041);
+    const x=side*.099,y=-.033;
+    const eye=new T.Group();eye.position.set(x,y,faceZ(x,y));eye.rotation.y=side*.26;
+    head.add(eye);eyes.push(eye);
+    oval(eye,ink,0,0,0,.020,.029,.009);
+    oval(eye,shine,-.005,.010,.009,.0048,.0048,.0016);
+    const arc=stroke(head,ink,[[-.020,0],[-.013,.009],[0,.014],[.013,.009],[.020,0]].map(([dx,dy])=>
+      [x+dx,y+dy,faceZ(x+dx,y+dy)+.002]),.0055);
+    arc.visible=false;smilingEyes.push(arc);
+    const cheekX=side*.155,cheekY=-.084;
+    const cheek=oval(head,clay(boss?'#d99171':'#ff9076'),cheekX,cheekY,faceZ(cheekX,cheekY)-.001,.037,.015,.005);
+    cheek.rotation.order='YXZ';cheek.rotation.y=side*.52;cheek.rotation.x=.26;
+    if(bob)oval(head,clay('#ffc554'),side*.276,-.089,.062,.014,.015,.015);
+    if(boss||id==='hallway'){
+      const tilt=boss ? .012 : -.007;
+      const arc=[[-.028,-tilt],[0,.006],[.029,tilt]].map(([dx,dy])=>{
+        const bx=x+side*dx,by=.041+dy;
+        return [bx,by,faceZ(bx,by)+.003];
+      });
+      stroke(head,hair,arc,.007);
+    }
+  }
+  if(boss||id==='photo')glasses(head,ink,boss);
+  const smile=new T.Group();head.add(smile);
+  smile.position.set(0,-.096,faceZ(0,-.096)+.002);
+  smile.rotation.x=.29;
+  const lift=boss ? -.005 : .012;
+  stroke(smile,ink,[[-.032,lift,-.002],[-.017,0,0],[0,-.003,0],[.017,0,0],[.032,lift,-.002]],.005);
+  for(const side of [-1,1])oval(smile,ink,side*.032,lift,-.002,.005,.005,.005);
+  const open=oval(smile,ink,0,.002,-.001,.023,.015,.005);
+  const tongue=oval(smile,clay('#ff9784'),0,-.005,.003,.012,.005,.002);
+  open.visible=tongue.visible=false;
+  return {
+    setBlink(amount){for(const eye of eyes)eye.scale.y=Math.max(.08,1-amount);},
+    setSpeaking(value,smiling){
+      for(const eye of eyes)eye.visible=!smiling;
+      for(const arc of smilingEyes)arc.visible=smiling;
+      open.visible=tongue.visible=value>.18;
+      open.scale.y=.006+.012*value;
+      tongue.position.y=-.009*value;
+    }
+  };
 }
