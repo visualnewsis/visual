@@ -129,28 +129,6 @@ function artPlane(loader, name, height, columns=1, rows=1) {
   return sprite;
 }
 
-// The building mesh has open gaps between floors. Mask only rear flyers
-// against its full outline, so no part of a distant flyer shows in those gaps.
-function maskRearFlight(material, tower) {
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.flightTower=tower;
-    shader.vertexShader='varying vec3 flyerPosition;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-      #include <project_vertex>
-      flyerPosition=(modelMatrix*vec4(transformed,1.)).xyz;`);
-    shader.fragmentShader='uniform vec3 flightTower;\nvarying vec3 flyerPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
-      #include <clipping_planes_fragment>
-      vec3 ray=flyerPosition-cameraPosition;
-      vec3 inv=(step(vec3(0.),ray)*2.-1.)/max(abs(ray),vec3(.00001));
-      vec3 p=(vec3(-flightTower.x,0.,-flightTower.z)-cameraPosition)*inv;
-      vec3 q=(flightTower-cameraPosition)*inv;
-      vec3 a=min(p,q);
-      vec3 b=max(p,q);
-      float entry=max(a.x,max(a.y,a.z));
-      float leaveDepth=min(b.x,min(b.y,b.z));
-      if (leaveDepth>max(0.,entry) && entry<1.) discard;`);
-  };
-}
-
 function addJetTrail(jet) {
   const canvas=document.createElement('canvas');
   canvas.width=128;
@@ -216,12 +194,6 @@ export function createSky(scene,cloudMaps,flocks,mobile,riseScale) {
   flightDeck.name='하늘 비행 경로';
   flightDeck.add(raptor,serpent,jet,shuttle,satellite,...flocks.map(flock=>flock.formation));
   scene.add(flightDeck);
-  const flightTower={value:new THREE.Vector3(11.04,0,8.92)};
-  const rearPaints=new Set([shuttle.material,satellite.material]);
-  for (const {formation} of flocks) formation.traverse(object=>{
-    if (object.isMesh) rearPaints.add(object.material);
-  });
-  for (const paint of rearPaints) maskRearFlight(paint,flightTower);
   const clearFog=new THREE.Color(0xc6d5de),mist=new THREE.Color(0xdce7ed);
   const blue=new THREE.Color(0x719bb7),upperBlue=new THREE.Color(0x345d86),horizon=new THREE.Color(0xa8c8de);
   const atmosphere=new THREE.ShaderMaterial({
@@ -251,10 +223,9 @@ export function createSky(scene,cloudMaps,flocks,mobile,riseScale) {
   sky.renderOrder=-100;
   scene.add(sky);
 
-  return function update(camera,level,time,riding,wingTime,idleTime,towerHeight) {
+  return function update(camera,level,time,riding,wingTime,idleTime) {
     flightDeck.position.copy(camera.position);
     flightDeck.quaternion.copy(camera.quaternion);
-    flightTower.value.y=towerHeight;
     const focalSlope=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5));
     const towerDepth=Math.hypot(camera.position.x,camera.position.z);
     // Front and rear lanes never interpolate through the building's depth.

@@ -1,5 +1,5 @@
 import * as THREE from '../dmz/js/lib/three.module.min.js';
-import {createSky} from './sky.js?v=20261212-flight';
+import {createSky} from './sky.js?v=20261212-facade';
 import {createExcavator} from './excavator.js?v=20261212-badge-lines';
 
 const {Vector3, Object3D, Group, Mesh, InstancedMesh, BoxGeometry, CylinderGeometry, MeshStandardMaterial} = THREE;
@@ -617,6 +617,9 @@ function makeTower(scene,p) {
   // equipment still use their own dimensions above the taller structure.
   const storeys = group(shaft);
   storeys.scale.y = riseScale;
+  // A recessed interior closes the joints of finished storeys. Setbacks,
+  // projecting balconies and the open work deck retain their own silhouettes.
+  const interior=block(storeys,p.concrete,0,0,0,20.9,1,14.8,false);
   const slabs=instances(storeys,p.concrete,unit,towerLimit,[21.7,.28,15.6]);
   const cores=instances(storeys,p.concrete,unit,towerLimit,[7.3,modelFloorHeight,5.8]);
   const columns=instances(storeys,p.concrete,unit,towerLimit*8,[.63,2.93,.68]);
@@ -719,6 +722,9 @@ function makeTower(scene,p) {
       growing.position.y=floors*floorHeight;
       growing.scale.y=riseScale*Math.max(.001,fraction);
       const visibleExterior=Math.max(0,floors-(working?5:0));
+      interior.visible=visibleExterior>0;
+      interior.scale.y=visibleExterior*modelFloorHeight;
+      interior.position.y=interior.scale.y*.5;
       slabs.batch.count=floors;
       cores.batch.count=floors;
       columns.batch.count=floors*8;
@@ -1065,7 +1071,7 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
     camera.position.copy(cameraGoal);
     camera.lookAt(target);
     camera.updateMatrixWorld();
-    updateSky(camera,atElevation,time,workDeck,wingTime,idleTime,elevation*floorHeight);
+    updateSky(camera,atElevation,time,workDeck,wingTime,idleTime);
     renderer.render(scene,camera);
   }
 

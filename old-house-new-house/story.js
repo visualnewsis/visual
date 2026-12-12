@@ -1,4 +1,4 @@
-import {createConstructionScene, floorHeight} from './construction-scene.js?v=20261212-flight-trees';
+import {createConstructionScene, floorHeight} from './construction-scene.js?v=20261212-facade';
 
 const canvas=document.querySelector('#tower-canvas');
 const stage=canvas.parentElement;
