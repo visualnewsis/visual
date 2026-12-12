@@ -12,13 +12,13 @@ const chapters={
 export class Dispatch{
   constructor(root){this.root=root;this.reset();}
   reset(){this.seen=new Set();this.memo=new Set();this.distance=0;this.previous=null;this.last='';}
-  update(player,mission,room,toast){
+  update(player,mission,room,toast,allowHint=true){
     if(this.previous)this.distance+=Math.hypot(player.x-this.previous.x,player.z-this.previous.z);
     this.previous={x:player.x,z:player.z};
     const chapter=chapters[mission.phase]||chapters.outbound;
     const key=[...chapter,room].join();
     if(key!==this.last){this.last=key;this.root('#chapter-number').textContent=chapter[0];this.root('#chapter-title').textContent=chapter[1];this.root('#chapter-hint').textContent=mission.phase==='outbound'&&room==='lobby'?'엘리베이터 오른쪽의 호출 버튼을 누르세요.':chapter[2];}
-    if(mission.phase==='outbound'&&!this.seen.has(room)){
+    if(allowHint&&mission.phase==='outbound'&&!this.seen.has(room)){
       this.seen.add(room);
       if(room==='entry')toast('퇴근 인사는 마음속으로. 복도는 오른쪽이다.');
       if(room==='corner')toast('여기서 한 번 더 오른쪽. 엘리베이터가 보인다.');

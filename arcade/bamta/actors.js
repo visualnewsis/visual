@@ -73,11 +73,12 @@ function legRig(body,side,cloth,seated){
     [.261,.092,.094],[.285,.091,.093],[.310,.090,.092],[.389,.088,.091],
     [.481,.084,.087],[.511,.083,.083],[.521,.067,.067],[.521,.001,.001]
   ],cloth,side);
-  oval(knee,leather,0,-.282,.042,.096,.076,.146);
-  oval(knee,sole,0,-.330,.045,.098,.031,.150);
-  stroke(knee,cream,[[-.039,-.232,.119],[0,-.225,.124],[.039,-.232,.119]],.007);
+  const ankle=new T.Group();ankle.position.y=-.282;knee.add(ankle);
+  oval(ankle,leather,0,0,.042,.096,.076,.146);
+  oval(ankle,sole,0,-.048,.045,.098,.031,.150);
+  stroke(ankle,cream,[[-.039,.050,.119],[0,.057,.124],[.039,.050,.119]],.007);
   if(seated){leg.rotation.x=-Math.PI/2;knee.rotation.x=Math.PI/2;}
-  return {leg,knee};
+  return {leg,knee,ankle};
 }
 
 export function createPerson({female=false,boss=false,x,z,seated=false,dialogue='desk',id},scene){
@@ -89,11 +90,11 @@ export function createPerson({female=false,boss=false,x,z,seated=false,dialogue=
   jacket(body,coat,clay(style.accent),boss);
   const head=new T.Group();head.position.set(0,1.354,.015);body.add(head);
   const expression=createToyHead(head,id,skin);
-  const arms=[],forearms=[],hands=[],legs=[],knees=[];
+  const arms=[],forearms=[],hands=[],legs=[],knees=[],ankles=[];
   for(const side of [-1,1]){
     const {arm,elbow,hand}=armRig(body,side,coat,skin,seated);
-    const {leg,knee}=legRig(body,side,clay(style.pants),seated);
-    arms.push(arm);forearms.push(elbow);hands.push(hand);legs.push(leg);knees.push(knee);
+    const {leg,knee,ankle}=legRig(body,side,clay(style.pants),seated);
+    arms.push(arm);forearms.push(elbow);hands.push(hand);legs.push(leg);knees.push(knee);ankles.push(ankle);
   }
   if(seated){
     // Heels sit beneath the desk, clear of the seat and keyboard.
@@ -103,6 +104,28 @@ export function createPerson({female=false,boss=false,x,z,seated=false,dialogue=
     color:'#18211c',transparent:true,opacity:.13,depthWrite:false
   }),0,.004,0);
   shadow.castShadow=false;shadow.rotation.x=-Math.PI/2;shadow.scale.y=.68;
-  return {group,body,head,...expression,arms,forearms,hands,legs,knees,base:{x,z},
+  return {group,body,head,...expression,arms,forearms,hands,legs,knees,ankles,base:{x,z},
     flinch:0,female,boss,seated,dialogue,id,talkIndex:0,seatedY};
+}
+
+// One cycle covers two steps. The supporting foot recedes at walking speed,
+// while the other foot lifts and swings forward. Keep both soles level.
+export function walkPose(npc,phase,step,weight){
+  const thigh=.285,shin=.282;
+  const stride=step*weight;
+  const drop=.009*weight+stride*stride*.25*Math.cos(phase*Math.PI*2)**2;
+  npc.body.position.y=-drop;
+  for(let i=0;i<2;i++){
+    const t=(2*phase+i)%2;
+    const swing=Math.max(0,t-1);
+    const lift=.066*weight*Math.sin(Math.PI*swing)**2;
+    const reach=stride*(t<1 ? .5-t : -.5+T.MathUtils.smoothstep(swing,0,1));
+    const down=thigh+shin-drop-lift;
+    const bend=Math.acos(T.MathUtils.clamp((down*down+reach*reach-thigh*thigh-shin*shin)/(2*thigh*shin),-1,1));
+    const hip=-Math.atan2(reach,down)-Math.atan2(shin*Math.sin(bend),thigh+shin*Math.cos(bend));
+    npc.legs[i].rotation.x=hip;
+    npc.knees[i].rotation.x=bend;
+    npc.ankles[i].rotation.x=-hip-bend;
+    npc.arms[i].rotation.x=.32*weight*Math.cos(Math.PI*t);
+  }
 }

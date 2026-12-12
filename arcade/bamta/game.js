@@ -1,8 +1,9 @@
 import * as T from './vendor/three.module.min.js';
-import {buildScene} from './scene.js?v=20261212-lobby';
+import {buildScene} from './scene.js?v=20261212-walk';
+import {walkPose} from './actors.js?v=20261212-walk';
 import {Mission,ROOMS,SPAWN,SEAT,CALL,onFloor} from './mission.js';
 import {OfficeAudio} from './sound.js?v=20261024';
-import {Dispatch,drawRoute} from './dispatch.js?v=20261024';
+import {Dispatch,drawRoute} from './dispatch.js?v=20261212-walk';
 import {art} from './art.js?v=20261212-toys';
 import {nextCoworkerLine,newspaperReaction} from './dialogue.js?v=20261212-speech';
 const $=s=>document.querySelector(s),canvas=$('#game');
@@ -14,7 +15,31 @@ const world=buildScene(scene,art);world.colliders.push({x:7,z:4.5,w:.12,d:11});
 const colleagues=[world.woman,world.coworker,...world.workers];
 const camera=new T.PerspectiveCamera(70,1,.045,80);camera.rotation.order='YXZ';scene.add(camera);
 const mission=new Mission(),keys=new Set(),player={...SPAWN,pitch:0},dispatch=new Dispatch($),soundscape=new OfficeAudio();let running=false,paused=false,elapsed=0,swingTime=0,toastUntil=0,action='',sound=false,effects=!matchMedia('(prefers-reduced-motion: reduce)').matches,headBob=0,lastStep=0;
-const stick={x:0,y:0,id:null},look={id:null,x:0,y:0};let womanStep=0,talkTarget=null,talkUntil=0;
+const stick={x:0,y:0,id:null},look={id:null,x:0,y:0};let talkTarget=null,talkUntil=0;
+
+// Follow the clear side of the hall and the aisles around the copier boxes.
+// The first two newsroom waypoints are only used on the walk in.
+const walks=[
+  {npc:world.woman,speed:.84,step:.38,loop:2,route:[
+    {x:8.45,z:-5.26},{x:3,z:-5.26},
+    {x:2.67,z:-2.5},{x:5.45,z:-2.24,wait:2.2,face:2.8,look:.22},
+    {x:3.04,z:-2.24},{x:2.75,z:-5.26},{x:1.05,z:-5.26,wait:2.7,face:2.94,look:-.09},
+    {x:2.66,z:-5.26}
+  ]},
+  {npc:world.coworker,speed:1.02,step:.43,loop:0,route:[
+    {x:12.25,z:-7.6,wait:.85,face:-1.3},{x:12.22,z:-16.4,wait:1.15,face:-1.8}
+  ]}
+];
+function resetWalks(){
+  for(const walk of walks){
+    const {npc,route}=walk;
+    Object.assign(walk,{index:0,wait:0,phase:0,weight:0});
+    npc.group.position.set(npc.base.x,0,npc.base.z);
+    npc.group.rotation.y=Math.atan2(route[0].x-npc.base.x,route[0].z-npc.base.z);
+    npc.flinch=0;
+    walkPose(npc,0,walk.step,0);
+  }
+}
 const paper=new T.Group();camera.add(paper);paper.position.set(.34,-.34,-.55);paper.rotation.z=-.35;paper.scale.setScalar(.78);
 const pc=document.createElement('canvas');pc.width=256;pc.height=512;const px=pc.getContext('2d');px.fillStyle='#d8d3bd';px.fillRect(0,0,256,512);px.fillStyle='#555950';px.font='bold 28px serif';px.fillText('NEWSIS',12,55);for(let y=75;y<500;y+=12){px.fillRect(10,y,100,2);px.fillRect(125,y,110,2);}const pt=new T.CanvasTexture(pc);pt.colorSpace=T.SRGBColorSpace;
 const roll=new T.Mesh(new T.CylinderGeometry(.048,.055,.64,20),new T.MeshStandardMaterial({map:pt,roughness:.9}));roll.position.y=.2;paper.add(roll);
@@ -27,7 +52,7 @@ function resize(){renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');toastUntil=elapsed+3;}
 function tone(freq=500,duration=.2){soundscape.tone(freq,duration);}
 function drama(k,t,b){$('#drama-kicker').textContent=k;$('#drama-title').textContent=t;$('#drama-body').textContent=b;$('#drama').classList.toggle('show',!!t);}
-function reset(){mission.reset();dispatch.reset();headBob=0;lastStep=0;talkTarget=null;talkUntil=0;colleagues.forEach(n=>n.talkIndex=0);Object.assign(player,SPAWN,{pitch:matchMedia('(max-width:650px) and (orientation:portrait)').matches?-.09:0});keys.clear();stick.x=stick.y=0;womanStep=0;world.woman.group.position.set(10.4,0,-4);world.boss.group.visible=false;world.boss.group.rotation.x=0;world.boss.group.position.set(22.5,0,-26.7);$('#ending').hidden=true;$('#choice').hidden=true;pellet.visible=false;$('#cover').hidden=true;$('#hud').hidden=false;running=true;pause(false);drama('','','');toast('19:48. 신문 챙겼다. 오른쪽 통로로 자리를 빠져나가자.');}
+function reset(){mission.reset();dispatch.reset();headBob=0;lastStep=0;talkTarget=null;talkUntil=0;colleagues.forEach(n=>n.talkIndex=0);Object.assign(player,SPAWN,{pitch:matchMedia('(max-width:650px) and (orientation:portrait)').matches?-.09:0});keys.clear();stick.x=stick.y=0;resetWalks();world.boss.group.visible=false;world.boss.group.rotation.x=0;world.boss.group.position.set(22.5,0,-26.7);$('#ending').hidden=true;$('#choice').hidden=true;pellet.visible=false;$('#cover').hidden=true;$('#hud').hidden=false;running=true;pause(false);drama('','','');toast('19:48. 신문 챙겼다. 오른쪽 통로로 자리를 빠져나가자.');}
 function pause(value){if(value&&!$('#choice').hidden)return;paused=value;keys.clear();stick.x=stick.y=0;soundscape.setActive(!value);$('#pause-panel').hidden=!value;if(value){document.exitPointerLock?.();$('#journal-line').textContent=`발견한 이야기 ${dispatch.memo.size} / 3 · 책상, 복사기, 화이트보드를 살펴보세요.`;$('#resume').focus();}else canvas.focus();}
 $('#start').disabled=false;$('#start').textContent='퇴근하러 가기 ↗';$('#start').onclick=reset;$('#restart').onclick=reset;$('#again').onclick=reset;$('#pause').onclick=()=>pause(true);$('#resume').onclick=()=>pause(false);$('#pause').setAttribute('aria-label','일시정지');
 new ResizeObserver(resize).observe(canvas);
@@ -43,8 +68,30 @@ $('#interact').onclick=interact;$('#swing').onclick=swing;
 addEventListener('keydown',e=>{if(!running)return;if(e.code==='Escape'&&$('#choice').hidden){pause(!paused);return;}if(e.target.closest('button,a'))return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys.add(e.code);if(!e.repeat&&e.code==='KeyE')interact();if(!e.repeat&&e.code==='Space')swing();});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{if(running)pause(true);});
 canvas.addEventListener('pointerdown',e=>{if(!running||paused)return;canvas.focus();if(e.pointerType==='mouse'){if(document.pointerLockElement!==canvas)canvas.requestPointerLock?.()?.catch?.(()=>{});return;}look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY;canvas.setPointerCapture(e.pointerId);});canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||look.id!==e.pointerId)return;player.yaw-=(e.clientX-look.x)*.004;player.pitch=T.MathUtils.clamp(player.pitch-(e.clientY-look.y)*.003,-1.15,1.15);look.x=e.clientX;look.y=e.clientY;});for(const type of ['pointerup','pointercancel'])canvas.addEventListener(type,e=>{if(e.pointerType!=='mouse')look.id=null;});canvas.addEventListener('mousemove',e=>{if(document.pointerLockElement!==canvas||!running||paused)return;player.yaw-=e.movementX*.004;player.pitch=T.MathUtils.clamp(player.pitch-e.movementY*.003,-1.15,1.15);});
 const pad=$('#stick');function moveStick(e){const r=pad.getBoundingClientRect();stick.x=T.MathUtils.clamp((e.clientX-r.left-r.width/2)/35,-1,1);stick.y=T.MathUtils.clamp((e.clientY-r.top-r.height/2)/35,-1,1);pad.firstElementChild.style.transform=`translate(${stick.x*25}px,${stick.y*25}px)`;}pad.onpointerdown=e=>{stick.id=e.pointerId;pad.setPointerCapture(e.pointerId);moveStick(e);};pad.onpointermove=e=>{if(e.pointerId===stick.id)moveStick(e);};for(const type of ['pointerup','pointercancel'])pad.addEventListener(type,()=>{stick.id=null;stick.x=stick.y=0;pad.firstElementChild.style.transform='';});
-function free(x,z){if(!onFloor(x,z))return false;for(const o of world.colliders)if(Math.abs(x-o.x)<o.w/2+.23&&Math.abs(z-o.z)<o.d/2+.23)return false;if(mission.door<.8&&x>20.8&&x<24.2&&Math.abs(z+28)<.3)return false;return true;}
-function move(dt){player.yaw+=((keys.has('ArrowLeft')?1:0)-(keys.has('ArrowRight')?1:0))*dt*1.8;player.pitch=T.MathUtils.clamp(player.pitch+((keys.has('ArrowUp')?1:0)-(keys.has('ArrowDown')?1:0))*dt,-1.15,1.15);let x=stick.x+(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),z=stick.y+(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len;}const speed=(keys.has('ShiftLeft')?4:2.5)*dt;const dx=(x*Math.cos(player.yaw)+z*Math.sin(player.yaw))*speed,dz=(-x*Math.sin(player.yaw)+z*Math.cos(player.yaw))*speed;if(free(player.x+dx,player.z))player.x+=dx;if(free(player.x,player.z+dz))player.z+=dz;return len>.1;}
+function free(x,z){
+  if(!onFloor(x,z))return false;
+  for(const o of world.colliders)if(Math.abs(x-o.x)<o.w/2+.23&&Math.abs(z-o.z)<o.d/2+.23)return false;
+  return !(mission.door<.8&&x>20.8&&x<24.2&&Math.abs(z+28)<.3);
+}
+// Slide along a passing coworker instead of blocking both movement axes.
+function passCoworkers(x,z){
+  for(const {npc} of walks){
+    const p=npc.group.position,dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
+    if(d>=.5)continue;
+    if(d<.001)return;
+    x=p.x+.5*dx/d;z=p.z+.5*dz/d;
+    if(!free(x,z))return;
+  }
+  player.x=x;player.z=z;
+}
+function move(dt){player.yaw+=((keys.has('ArrowLeft')?1:0)-(keys.has('ArrowRight')?1:0))*dt*1.8;player.pitch=T.MathUtils.clamp(player.pitch+((keys.has('ArrowUp')?1:0)-(keys.has('ArrowDown')?1:0))*dt,-1.15,1.15);let x=stick.x+(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),z=stick.y+(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len;}const speed=(keys.has('ShiftLeft')?4:2.5)*dt;const dx=(x*Math.cos(player.yaw)+z*Math.sin(player.yaw))*speed,dz=(-x*Math.sin(player.yaw)+z*Math.cos(player.yaw))*speed;
+  if(len>0){
+    const nextX=free(player.x+dx,player.z)?player.x+dx:player.x;
+    const nextZ=free(nextX,player.z+dz)?player.z+dz:player.z;
+    passCoworkers(nextX,nextZ);
+  }
+  return len>.1;
+}
 function idleActors(t){
   for(const npc of [...colleagues,world.boss]){
     npc.body.position.y=npc.seatedY+(effects?Math.sin(t*1.7+npc.base.x)*.004:0);
@@ -73,14 +120,44 @@ function idleActors(t){
     }
   }
 }
+function advanceWalk(walk,dt,chatting){
+  const {npc,route,speed,step}=walk;
+  const target=route[walk.index],p=npc.group.position;
+  const dx=target.x-p.x,dz=target.z-p.z,distance=Math.hypot(dx,dz);
+  let travel=0;
+  if(!chatting && !npc.flinch){
+    const waiting=walk.wait>0;
+    const facing=waiting ? target.face : Math.atan2(dx,dz);
+    const delta=facing-npc.group.rotation.y;
+    const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+    npc.group.rotation.y+=T.MathUtils.clamp(turn,-4*dt,4*dt);
+    if(waiting){
+      walk.wait=Math.max(0,walk.wait-dt);
+      const glance=Math.min(1,walk.wait*3,(target.wait-walk.wait)*3);
+      npc.head.rotation.x+=(target.look||0)*glance;
+      if(effects)npc.head.rotation.y+=.15*glance*Math.sin(elapsed*2.2);
+    }else if(distance>.001){
+      const px=player.x-p.x,pz=player.z-p.z;
+      const ahead=(px*dx+pz*dz)/distance;
+      const across=Math.abs(px*dz-pz*dx)/distance;
+      const clear=ahead>0 && across<.62 ? T.MathUtils.smoothstep(ahead,.96,1.65) : 1;
+      const pace=Math.max(0,Math.cos(turn))*clear*Math.min(1,Math.sqrt(distance/.22));
+      travel=Math.min(distance,speed*pace*dt);
+      p.x+=dx/distance*travel;p.z+=dz/distance*travel;
+      if(distance-travel<.001)walk.wait=target.wait||0;
+    }
+    if(distance-travel<.001 && !walk.wait){
+      walk.index=walk.index+1<route.length ? walk.index+1 : walk.loop;
+    }
+  }
+  walk.phase=(walk.phase+travel/(2*step))%1;
+  walk.weight=T.MathUtils.damp(walk.weight,dt>0 ? travel/(dt*speed) : 0,14,dt);
+  walkPose(npc,walk.phase,step,walk.weight);
+}
 function updateNPC(dt){
   idleActors(elapsed);
-  const n=world.woman,path=[[7.7,-4.6],[3,-4.6],[2,-2.5]],talking=elapsed<talkUntil;
-  if(womanStep<path.length&&!(talking&&talkTarget===n)){
-    const [x,z]=path[womanStep],dx=x-n.group.position.x,dz=z-n.group.position.z,d=Math.hypot(dx,dz);
-    if(d<.08)womanStep++;
-    else{n.group.position.x+=dx/d*dt*.62;n.group.position.z+=dz/d*dt*.62;n.group.rotation.y=Math.atan2(dx,dz);n.legs.forEach((l,i)=>l.rotation.x=Math.sin(elapsed*5+i*Math.PI)*.24);n.arms.forEach((l,i)=>l.rotation.x=-Math.sin(elapsed*5+i*Math.PI)*.15);}
-  }else{n.legs.forEach(l=>l.rotation.x=T.MathUtils.damp(l.rotation.x,0,8,dt));n.arms.forEach(l=>l.rotation.x=T.MathUtils.damp(l.rotation.x,0,8,dt));}
+  const talking=elapsed<talkUntil;
+  for(const walk of walks)advanceWalk(walk,dt,talking && talkTarget===walk.npc);
   for(const npc of [...colleagues,world.boss]){
     npc.flinch=Math.max(0,npc.flinch-dt);npc.group.rotation.z=Math.sin(npc.flinch*20)*npc.flinch*.10;
     if(talking&&talkTarget===npc){
@@ -144,7 +221,7 @@ function frame(now){
     if(walking&&moved&&elapsed-lastStep>(keys.has('ShiftLeft')?.32:.46)){soundscape.fx('step');lastStep=elapsed;}
     $('#objective').textContent=mission.phase==='return'?'사무실로 돌아가라':'회사에서 탈출하라';
     $('#location').textContent=room.name+' · 12F';$('#clock').textContent=timeLabel(mission.total);
-    dispatch.update(player,mission,room.id,toast);prompt();map();
+    dispatch.update(player,mission,room.id,toast,elapsed>=talkUntil);prompt();map();
     swingTime=Math.max(0,swingTime-dt);const sw=Math.sin(swingTime/.48*Math.PI);
     paper.rotation.z=-.35+sw*1.4;paper.position.x=.34*Math.min(1,camera.aspect/1.25)-sw*.4;paper.position.y=-.34+(walking&&effects?Math.sin(elapsed*9)*.015:0)+sw*.13;
     headBob=T.MathUtils.damp(headBob,walking&&moved&&effects?Math.sin(elapsed*9)*.018:0,12,dt);

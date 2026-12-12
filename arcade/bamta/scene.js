@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import {ROOMS} from './mission.js';
-import {createPerson} from './actors.js?v=20261212-toys';
+import {createPerson} from './actors.js?v=20261212-walk';
 import {dressInterior} from './interior.js?v=20261025-mesh1';
 import {createOfficeProps} from './props.js?v=20261212-desk';
 
