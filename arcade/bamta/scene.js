@@ -45,7 +45,7 @@ export function buildScene(scene,art={}){
     for(const [dx,dz]of [[1,0],[-1,0],[0,1],[0,-1]])if(!cells.has(`${x+dx},${z+dz}`)){
       const xx=x+.5+dx*.5,zz=z+.5+dz*.5;
       if(dx===-1 && xx===-8 && z>=-5 && z<9){
-        box(xx,.365,zz,.15,.73,1,cream);
+        box(xx,.365,zz,.12,.73,1,cream);
         box(xx,2.985,zz,.15,.23,1,cream);
       }else box(xx,1.55,zz,dx?.12:1,3.1,dz?.12:1,lobby?mat('#e1ded2',{map:stoneMap,roughness:.79}):cream);
       box(xx,.065,zz,dx?.15:1,.13,dz?.15:1,black);
@@ -71,15 +71,17 @@ export function buildScene(scene,art={}){
   box(7,.04,4.5,.12,.08,11,silver);box(7,3.06,4.5,.12,.08,11,silver);
   // Distant roofs share a horizon. The opposite parapet and window frames
   // have real depth, so moving along the newsroom changes their alignment.
-  const horizon=new T.SphereGeometry(40,96,48);
+  // Only the west-facing hemisphere is visible through the windows. A full
+  // sphere would cut through the elevator lobby on the opposite side.
+  const horizon=new T.SphereGeometry(40,48,48,-Math.PI/2,Math.PI);
   const skyUV=horizon.attributes.uv;
   for(let i=0;i<skyUV.count;i++){
     const height=horizon.attributes.position.getY(i);
-    skyUV.setXY(i,skyUV.getX(i)*3+.14,T.MathUtils.clamp(.58+height/31,.002,.998));
+    skyUV.setXY(i,(skyUV.getX(i)-.5)*1.5+.5,T.MathUtils.clamp(.58+height/31,.002,.998));
   }
   art.city.wrapS=T.MirroredRepeatWrapping;
   const outside=new T.Mesh(horizon,new T.MeshBasicMaterial({map:art.city,side:T.BackSide,fog:false,toneMapped:false}));
-  outside.position.set(-4,1.55,2);scene.add(outside);
+  outside.position.set(-8.1,1.55,2);scene.add(outside);
   const coping=mat('#687077'),tar=mat('#464e53'),vent=mat('#667071');
   for(const [z,length,top] of [[-11,11,-2.35],[3,13,-2.8],[17,10,-2.55]]){
     box(-20,top-4,z,9,8,length,tar);

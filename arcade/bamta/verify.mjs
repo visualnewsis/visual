@@ -16,13 +16,18 @@ class Renderer{shadowMap={};setPixelRatio(){}setSize(){}render(){}}
 const sandbox={T:{...Three,WebGLRenderer:Renderer},Mission,ROOMS,SPAWN,SEAT,CALL,onFloor,console,devicePixelRatio:1,matchMedia:()=>({matches:false}),performance:{now:()=>clock},requestAnimationFrame(){},addEventListener:(n,f)=>events[n]=f,document:{querySelector:element,createElement:()=>({...element('dummy'),style:{}})}};
 globalThis.document=sandbox.document;
 const texture=new Three.Texture();
-const art={city:texture,stone:texture,steel:texture,wood:texture,plastic:texture,screen:texture,leafTextures:Array(4).fill(texture)};
+const art={city:new Three.Texture(),stone:texture,steel:texture,wood:texture,plastic:texture,screen:texture,leafTextures:Array(4).fill(texture)};
 
 Object.assign(sandbox,{art,buildScene,OfficeAudio,Dispatch,drawRoute,nextCoworkerLine,newspaperReaction,ResizeObserver:class{observe(){}}});
 vm.createContext(sandbox);
 const read=f=>fs.readFileSync(new URL(f,import.meta.url),'utf8');
-vm.runInContext(read('./game.js').replace(/^import .*;\r?\n/gm,'')+'\nthis.test={reset,player,mission,free,move,frame,keys,interact,prompt,world};',sandbox);
+vm.runInContext(read('./game.js').replace(/^import .*;\r?\n/gm,'')+'\nthis.test={reset,player,mission,free,move,frame,keys,interact,prompt,world,scene};',sandbox);
 const g=sandbox.test;g.reset();
+// No part of the city backdrop can enter the floor plan, even at the far end of the lift.
+const skyline=g.scene.children.find(o=>o.material?.map===art.city);
+assert.ok(skyline,'missing newsroom skyline');
+const westWall=Math.min(...ROOMS.map(room=>room.x0));
+assert.ok(new Three.Box3().setFromObject(skyline,true).max.x<=westWall,'skyline crosses the west wall');
 assert.equal(nextCoworkerLine(g.world.woman),'갈려고? 조심히 들어가~~');
 assert.equal(nextCoworkerLine(g.world.coworker),'국장 화장실에 있던데 빨리 도망가~');
 for(const npc of [g.world.woman,g.world.coworker,...g.world.workers,g.world.boss]){

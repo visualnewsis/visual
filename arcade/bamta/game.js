@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {buildScene} from './scene.js?v=20261212-sign';
+import {buildScene} from './scene.js?v=20261212-lobby';
 import {Mission,ROOMS,SPAWN,SEAT,CALL,onFloor} from './mission.js';
 import {OfficeAudio} from './sound.js?v=20261024';
 import {Dispatch,drawRoute} from './dispatch.js?v=20261024';
