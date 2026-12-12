@@ -74,17 +74,17 @@ function drawBodyBadge(body) {
   canvas.width = 512;
   canvas.height = 128;
   const context = canvas.getContext('2d');
-  context.fillStyle = '#282822';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = '#fff9e8';
-  context.font = 'bold 96px "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+  context.strokeStyle = context.fillStyle = '#201e1a';
+  context.lineWidth = 7;
+  context.strokeRect(7, 7, canvas.width - 14, canvas.height - 14);
+  context.font = '400 87px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText('주현건설', canvas.width / 2, canvas.height / 2);
+  context.fillText('주현 건설', canvas.width / 2, canvas.height / 2 + 2);
 
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  const material = new MeshStandardMaterial({map, roughness: .72});
+  const material = new MeshStandardMaterial({map, roughness: .72, transparent: true, depthWrite: false});
   const badge = new Mesh(new THREE.PlaneGeometry(1.18, .295), material);
   badge.position.set(-1.22, 1.066, 1.222);
   body.add(badge);
@@ -215,12 +215,12 @@ export function createExcavator() {
   turret.position.y = 1.11;
   root.add(turret);
   const c = {
-    paint:surface(0xd79d2b,.49,.12), edge:surface(0xb98c42,.75,.24),
-    armor:surface(0x424744,.67,.28), dark:surface(0x262d2e,.7,.19),
-    tread:surface(0x655e50,.79,.33), scars:surface(0x8f8168,.7,.39),
-    steel:surface(0xa5aba5,.32,.67), chrome:surface(0xd6ddd8,.14,.75),
-    seals:surface(0x262b28,.84,.04), bucket:surface(0x625a4d,.72,.42),
-    glass:new MeshPhysicalMaterial({color:0x688b91, metalness:.24, roughness:.22, transparent:true, opacity:.40, depthWrite:false, side:THREE.DoubleSide}),
+    paint:new MeshPhysicalMaterial({color:0xebaa21, roughness:.40, metalness:.09, clearcoat:.26, clearcoatRoughness:.36}),
+    edge:surface(0xbb882a,.59,.22), armor:surface(0x424649,.61,.26), dark:surface(0x262c30,.72,.17),
+    tread:surface(0x393c3d,.81,.21), scars:surface(0x7e796e,.73,.32),
+    steel:surface(0xadb7ba,.35,.49), chrome:surface(0xd8e2e8,.23,.50),
+    seals:surface(0x23282a,.84,.04), bucket:surface(0x393c3d,.73,.30),
+    glass:new MeshPhysicalMaterial({color:0x74909f, metalness:.09, roughness:.24, transparent:true, opacity:.42, depthWrite:false, side:THREE.DoubleSide}),
   };
   drawTracks(root,c);
   drawUpper(turret,c);

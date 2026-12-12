@@ -1,4 +1,4 @@
-import {createConstructionScene} from './construction-scene.js?v=20261211-body-badge-r2';
+import {createConstructionScene, floorHeight} from './construction-scene.js?v=20261212-height';
 
 const canvas=document.querySelector('#tower-canvas');
 const stage=canvas.parentElement;
@@ -105,17 +105,32 @@ if (scene) {
   const ruler=document.createElement('div');
   ruler.className='ride-ruler';
   ruler.setAttribute('aria-hidden','true');
-  const marks=[1,20,39,...Array.from({length:14},(_,i)=>60+i*20)];
-  for (const level of marks) {
+  const datum=document.createElement('span');
+  datum.className='ride-ruler-datum';
+  datum.textContent='1층 기준';
+  datum.setAttribute('aria-hidden','true');
+  stage.append(datum);
+  const topHeight=(startingFloor-1)*floorHeight;
+  const ichonHeight=(39-1)*floorHeight;
+  const heights=new Set([0,topHeight,ichonHeight]);
+  for (let height=200;height<topHeight;height+=200) heights.add(height);
+  const wholeMeters=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:0});
+  for (const height of heights) {
     const mark=document.createElement('span');
-    mark.textContent=level+'층';
-    mark.style.top='calc(var(--ride-distance) * '+((startingFloor-level)/(startingFloor-1))+')';
+    mark.textContent=wholeMeters.format(height)+'m';
+    mark.style.top='calc(var(--ride-distance) * '+((topHeight-height)/topHeight)+')';
+    if (height===ichonHeight) {
+      const floor=document.createElement('small');
+      floor.textContent='39층';
+      mark.append(floor);
+      mark.className='is-ichon';
+    }
     ruler.append(mark);
   }
   runway.append(ruler);
   tower.tabIndex=-1;
   runway.style.setProperty('--ride-distance',travel+'px');
-  runway.style.setProperty('--five-floor-fraction',String(5/(startingFloor-1)));
+  runway.style.setProperty('--height-tick-fraction',String(50/topHeight));
 
   function measureRunway() {
     const headerHeight=document.querySelector('.vnh-header')?.offsetHeight ?? 0;
@@ -256,7 +271,7 @@ if (scene) {
     setAscentScroll();
     hint.hidden=false;
     rideToggle.hidden=true;
-    floorLabel.textContent='현재 높이';
+    floorLabel.textContent='현재 층';
     updateDescent();
     buttonText();
     status.textContent=startingFloor+'층에 도착했습니다. 아래로 스크롤하면 1층까지 내려갑니다.';
@@ -371,6 +386,7 @@ if (scene) {
   for (const element of [meter,controls,build,machineButton,foundationButton]) element.hidden=false;
   setFloor(0);
   render();
+  scene.materialsReady.then(render, () => {});
   new ResizeObserver(()=>{
     if (runway.hasAttribute('data-active')) {
       const offset=window.scrollY-runwayStart;

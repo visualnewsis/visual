@@ -37,12 +37,14 @@ function weatherMap() {
   return map;
 }
 
-function makeCloudBank(scene,map,tuftMap,y,depth,seed) {
-  const geo=new THREE.PlaneGeometry(2800,2800,92,92);
+function makeCloudBank(scene,map,tuftMap,y,depth,seed,mobile) {
+  const subdivisions=mobile?44:72;
+  const geo=new THREE.PlaneGeometry(2800,2800,subdivisions,subdivisions);
   geo.rotateX(-Math.PI/2);
   const sheets=[];
-  for (let i=0;i<6;i++) {
-    const slice=i/5;
+  const layers=mobile?3:4;
+  for (let i=0;i<layers;i++) {
+    const slice=i/(layers-1);
     const mat=new THREE.ShaderMaterial({
       transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
       uniforms:{
@@ -69,14 +71,14 @@ function makeCloudBank(scene,map,tuftMap,y,depth,seed) {
           float broad=texture2D(weather,p).r;
           float billow=texture2D(weather,p*3.7+vec2(.36,.58)+slice*.050).r;
           float wisps=texture2D(weather,p*10.3+slice*.10).r;
-          float field=.46*broad+.38*billow+.16*wisps;
-          float density=smoothstep(.24+.10*abs(slice*2.-1.),.63,field);
+          float field=.59*broad+.32*billow+.09*wisps;
+          float density=smoothstep(.28+.08*abs(slice*2.-1.),.64,field);
           float edge=1.-smoothstep(850.,1370.,length(point.xz));
           float alpha=density*edge*visibility*(.45+.25*slice);
           if(alpha<.008) discard;
           float light=smoothstep(.32,.71,field)*.46+.46*slice+
             .75*(billow-texture2D(weather,p*3.7+vec2(.36,.58)+slice*.05+vec2(-.02,.012)).r);
-          vec3 color=mix(vec3(.43,.55,.64),vec3(.98,.97,.90),clamp(light,0.,1.));
+          vec3 color=mix(vec3(.43,.55,.67),vec3(.94,.96,.97),clamp(light,0.,1.));
           gl_FragColor=vec4(color,alpha);
           #include <colorspace_fragment>
         }`
@@ -103,7 +105,7 @@ function makeCloudBank(scene,map,tuftMap,y,depth,seed) {
     paint.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.85,.87),.28);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.84,.91),.32);
         diffuseColor.a*=smoothstep(.08,.61,vMapUv.y);`);
     };
     const puff=new THREE.Sprite(paint);
@@ -144,8 +146,8 @@ function dragon() {
 
 function spaceModels() {
   const enamel=color=>new THREE.MeshStandardMaterial({color,roughness:.55,metalness:.24,side:THREE.DoubleSide});
-  const ivory=enamel(0xe2ded4),silver=enamel(0xa9b5bd);
-  const foil=enamel(0xc89b4d),glass=enamel(0x244251),cell=enamel(0x183b67);
+  const ivory=enamel(0xc4c8c6),silver=enamel(0x8697a6);
+  const foil=enamel(0xa28b61),glass=enamel(0x3e5667),cell=enamel(0x3b5971);
   const satellite=new THREE.Group();
   const shuttleMap=new THREE.TextureLoader().load(new URL('./sky-orbiter.webp',import.meta.url).href);
   shuttleMap.colorSpace=THREE.SRGBColorSpace;
@@ -186,9 +188,10 @@ function spaceModels() {
   return {craft,satellite};
 }
 
-export function createSky(scene,tuftMap,flocks) {
+export function createSky(scene,tuftMap,flocks,mobile,riseScale) {
   const map=weatherMap();
-  const banks=[makeCloudBank(scene,map,tuftMap,312,54,.14),makeCloudBank(scene,map,tuftMap,714,69,.73)];
+  const banks=[makeCloudBank(scene,map,tuftMap,312*riseScale,54*riseScale,.14,mobile),
+    makeCloudBank(scene,map,tuftMap,714*riseScale,69*riseScale,.73,mobile)];
   const raptor=eagle(),serpent=dragon();
   const {craft,satellite}=spaceModels();
   // Keep the entire crossing in the clear air nearest the reader. Scaling
@@ -197,20 +200,34 @@ export function createSky(scene,tuftMap,flocks) {
   foreground.scale.setScalar(.36);
   foreground.add(raptor,serpent.root,satellite,...flocks.map(flock=>flock.formation));
   scene.add(foreground,craft);
-  const clearFog=new THREE.Color(0xc8dcdf),mist=new THREE.Color(0xdbe4e5);
-  const blue=new THREE.Color(0x749eb7),twilight=new THREE.Color(0x233951),skyTint=new THREE.Color();
-  const starPositions=[];
-  for (let i=0;i<66;i++) {
-    const x=(i*.61803398875%1-.5)*620;
-    const y=(i*.41421356237%1-.25)*200;
-    starPositions.push(x,y,-235);
-  }
-  const starGeo=new THREE.BufferGeometry();
-  starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
-  const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({
-    color:0xe7f3ff,size:1.2,sizeAttenuation:false,transparent:true,depthWrite:false,fog:false
-  }));
-  scene.add(stars);
+  const clearFog=new THREE.Color(0xc6d5de),mist=new THREE.Color(0xdce7ed);
+  const blue=new THREE.Color(0x719bb7),upperBlue=new THREE.Color(0x345d86),horizon=new THREE.Color(0xa8c8de);
+  const atmosphere=new THREE.ShaderMaterial({
+    depthTest:false,depthWrite:false,toneMapped:false,
+    uniforms:{topColor:{value:new THREE.Color()}, horizonColor:{value:new THREE.Color()}, opacity:{value:0}},
+    vertexShader:`
+      varying float screenHeight;
+      void main() {
+        screenHeight=uv.y;
+        gl_Position=vec4(position.xy,1.,1.);
+      }`,
+    fragmentShader:`
+      uniform vec3 topColor, horizonColor;
+      uniform float opacity;
+      varying float screenHeight;
+      void main() {
+        vec3 color=mix(horizonColor,topColor,smoothstep(.09,1.,screenHeight));
+        gl_FragColor=vec4(color,opacity);
+        #include <colorspace_fragment>
+        gl_FragColor.rgb*=opacity;
+      }`
+  });
+  // Draw under the opaque geometry and the existing translucent clouds.
+  // Transparent pixels still reveal the street-level backdrop in the page.
+  const sky=new THREE.Mesh(new THREE.PlaneGeometry(2,2),atmosphere);
+  sky.frustumCulled=false;
+  sky.renderOrder=-100;
+  scene.add(sky);
 
   // Block a flight across the view in elevation space. It stays on its same
   // flight path when the reader stops, reverses or scrubs on a narrow screen.
@@ -222,17 +239,17 @@ export function createSky(scene,tuftMap,flocks) {
     root.quaternion.identity();
   }
 
-  return function update(camera,renderer,level,time,riding,topFloor,wingTime=time) {
+  return function update(camera,level,time,riding,topFloor,wingTime=time) {
     foreground.position.copy(camera.position);
     foreground.quaternion.copy(camera.quaternion);
     // Project each encounter from a fixed scenic altitude. A rising camera
     // sees the flight drop, and reversing the lift reverses only that parallax.
     const focalSlope=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5));
-    const skyHeight=(altitude,distance)=>(altitude-camera.position.y)/(distance*focalSlope);
+    const skyHeight=(altitude,distance)=>(altitude-camera.position.y/riseScale)/(distance*focalSlope);
     let immersion=0;
     for (const bank of banks) {
       const dy=camera.position.y-bank.y;
-      const fade=riding?smooth(dy,-145,-76)*smooth(level,35,65):0;
+      const fade=riding?smooth(dy/riseScale,-145,-76)*smooth(level,35,65):0;
       for (const sheet of bank.sheets) {
         sheet.visible=fade>.001;
         if (!sheet.visible) continue;
@@ -252,15 +269,11 @@ export function createSky(scene,tuftMap,flocks) {
     scene.fog.color.copy(clearFog).lerp(mist,immersion);
     scene.fog.density=mix(.0014,.064,immersion);
     const upper=riding?smooth(level,40,238):0;
-    const summit=riding?smooth(level,295,320):0;
-    renderer.setClearColor(skyTint.copy(blue).lerp(twilight,summit).lerp(mist,immersion),mix(upper*(.84+.16*summit),1,immersion));
-
-    stars.visible=summit>.1;
-    if (stars.visible) {
-      stars.position.copy(camera.position);
-      stars.quaternion.copy(camera.quaternion);
-      stars.material.opacity=summit*.55;
-    }
+    const summit=riding?smooth(level,205,320):0;
+    atmosphere.uniforms.topColor.value.copy(blue).lerp(upperBlue,summit).lerp(mist,immersion);
+    atmosphere.uniforms.horizonColor.value.copy(horizon).lerp(mist,immersion);
+    atmosphere.uniforms.opacity.value=mix(upper,1,immersion);
+    sky.visible=atmosphere.uniforms.opacity.value>.001;
 
     // Invert the tower's smoothstep ascent so each crossing keeps a steady
     // screen speed and retraces the same route on the reader's descent.

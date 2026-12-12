@@ -1,6 +1,6 @@
 import * as THREE from '../dmz/js/lib/three.module.min.js';
-import {createSky} from './sky.js?v=20261126-distant-orbit';
-import {createExcavator} from './excavator.js?v=20261211-body-badge-r2';
+import {createSky} from './sky.js?v=20261212-height';
+import {createExcavator} from './excavator.js?v=20261212-materials';
 
 const {Vector3, Object3D, Group, Mesh, InstancedMesh, BoxGeometry, CylinderGeometry, MeshStandardMaterial} = THREE;
 const unit = new BoxGeometry(1,1,1);
@@ -9,7 +9,9 @@ const up = new Vector3(0,1,0);
 const v = (x,y,z) => new Vector3(x,y,z);
 const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
-const floorHeight = 3;
+export const floorHeight = 4.5;
+const modelFloorHeight = 3;
+const riseScale = floorHeight / modelFloorHeight;
 const towerLimit = 320;
 
 function group(parent, name) {
@@ -89,29 +91,74 @@ function texture(color, color2, repeat, brick = false) {
 }
 
 function makePalette() {
-  return {
+  const palette = {
     earth:material(0xffffff,.99,0,texture('#7b6851','#514535',13)),
-    strip:material(0xffffff,.94,0,texture('#6a7061','#3e4b3b',12)),
-    paving:material(0xffffff,.95,0,texture('#868580','#43433e',9)),
-    soil:material(0x8b6b51,.99,0,texture('#b29c80','#533c29',3)),
+    strip:material(0xffffff,.94,0,texture('#9a9a84','#696d5e',12)),
+    paving:material(0xe2e1dc,.95,0,texture('#868580','#43433e',9)),
+    soil:material(0xc2a68c,.99,0,texture('#b29c80','#533c29',3)),
     road:material(0xffffff,.91,0,texture('#434949','#100f0e',19)),
-    roadPaint:material(0xe2d4b7,.84),
-    aged:material(0xffffff,.94,0,texture('#b9a897','#645748',4,true)),
-    oldSurface:material(0xaa9681,.95,0,texture('#c1b5a2','#73604c',5)),
-    mutedGlass:material(0x607675,.46,.18),
-    newGlass:material(0x91aeae,.35,.32),
-    trim:material(0xc9c8bc,.53,.16),
-    concrete:material(0xffffff,.82,0,texture('#c6c1ae','#726b5c',4)),
-    plaster:material(0xc6c0af,.87,0,texture('#ddd8c4','#8f8b7c',4)),
-    dark:material(0x293b39,.65,.19),
-    green:material(0x6d8061,.94),
-    wood:material(0xac8c64,.93),
-    rebar:material(0x67493b,.85,.41),
-    strut:material(0x557371,.63,.38),
-    metal:material(0x929b8f,.51,.56),
-    amber:material(0xc78b3e,.57,.19),
-    roof:material(0xd7cfc0,.87),
+    roadPaint:material(0xe7e5db,.89),
+    roadPlate:material(0x8b9294,.92,.14,texture('#bdbaba','#78746d',1)),
+    aged:material(0xddc5be,.88,0,texture('#b9a897','#645748',4,true)),
+    oldSurface:material(0xbfb9ae,.92,0,texture('#c1b5a2','#73604c',5)),
+    mutedGlass:material(0x516b79,.32,.11),
+    newGlass:material(0x7393a5,.27,.21),
+    trim:material(0xcecfca,.48,.16),
+    concrete:material(0xe9e9e7,.82,0,texture('#c6c1ae','#726b5c',4)),
+    plaster:material(0xd4d1c5,.88,0,texture('#e9e6df','#b3b0a7',4)),
+    dark:material(0x344047,.69,.16),
+    green:material(0x647e55,.92),
+    wood:material(0xbca081,.93),
+    rebar:material(0x694638,.81,.32),
+    strut:material(0x53656b,.68,.30),
+    metal:material(0x9da9ae,.47,.38),
+    amber:material(0xd89125,.58,.12),
+    roof:material(0xd8d5cc,.87),
   };
+  // Darker, damp soil appears only below the surface, including on the
+  // moving bottom as the excavation deepens.
+  palette.soil.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying float soilHeight;\n' + shader.vertexShader.replace('#include <project_vertex>', `
+      soilHeight = (modelMatrix * vec4(transformed, 1.0)).y;
+      #include <project_vertex>`);
+    shader.fragmentShader = 'varying float soilHeight;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      float damp = smoothstep(0.4, 4.6, -soilHeight);
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.52, 0.41, 0.35), damp);`);
+  };
+  return palette;
+}
+
+// The generated sheet contains four equally sized surface scans. Keep the
+// procedural maps until the sheet decodes so 3D remains usable on slow links.
+async function loadSiteMaterials(palette, renderer) {
+  const image = new Image();
+  image.src = new URL('./site-materials.webp', import.meta.url).href;
+  await image.decode();
+  const size = image.naturalWidth / 2;
+  const surfaces = [[0, 0], [size, 0], [0, size], [size, size]].map(([x, y]) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    canvas.getContext('2d').drawImage(image, x, y, size, size, 0, 0, size, size);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping;
+    map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return map;
+  });
+  const [asphalt, concrete, dirt, brick] = surfaces;
+  for (const [name, source, x, y] of [
+    ['road', asphalt, 34, 1.5], ['paving', concrete, 45, 1.4], ['roadPlate', concrete, 1.1, 1.8],
+    ['concrete', concrete, 3.5, 1.8], ['oldSurface', concrete, 1.4, 1.2],
+    ['earth', dirt, 9, 7], ['soil', dirt, 4.3, 2], ['aged', brick, 1.8, 2.3],
+  ]) {
+    const map = source.clone();
+    map.repeat.set(x, y);
+    map.needsUpdate = true;
+    palette[name].map.dispose();
+    palette[name].map = map;
+  }
+  surfaces.forEach(map => map.dispose());
 }
 
 // Break the actual facade, slab and rail pieces. Their last poses also form
@@ -240,6 +287,9 @@ function makeSite(scene, p, machine) {
   const footing = group(site,'굴착과 흙막이');
   const ties = group(footing,'굴착 지보재');
   const reinforcement = group(footing,'기초 철근망');
+  const oldGlass = [p.mutedGlass, material(0x617f8f,.34,.13), material(0x455e6a,.39,.09)];
+  const curtains = material(0xc7c0a8,.93);
+  const windowFrames = material(0x455057,.68,.14);
   const hat = group(footing,'기초 콘크리트');
   const fill = block(site,p.earth,0,-.42,0,23,.8,18);
   const cover = block(site,p.concrete,0,-.25,0,21.9,.5,17.6);
@@ -308,16 +358,19 @@ function makeSite(scene, p, machine) {
         for(const side of [-1,1]) block(deck,p.aged,side*2.93,1.43,(row-2.5)*1.64,.20,2.66,1.64);
       }
       for (const z of [-5.04,5.04]) {
-        for (const x of [-2.18,-.05,2.05]) {
-          block(deck,p.dark,x,1.56,z,1.52,1.51,.12);
-          block(deck,p.mutedGlass,x,1.56,z + Math.sign(z)*.068,1.38,1.36,.043);
-          block(deck,p.trim,x,1.55,z + Math.sign(z)*.093,.063,1.44,.035);
-          block(deck,p.oldSurface,x,.77,z + Math.sign(z)*.12,1.72,.14,.29);
+        const side = Math.sign(z);
+        for (const [index, x] of [-2.18,-.05,2.05].entries()) {
+          const variation = wing * 5 + floor * 7 + index * 3;
+          block(deck,windowFrames,x,1.56,z,1.52,1.51,.12);
+          block(deck,oldGlass[(variation + index) % oldGlass.length],x,1.56,z + side*.068,1.38,1.36,.043);
+          if (variation % 5 === 2) block(deck,curtains,x-.43,1.56,z + side*.093,.33,1.18,.014);
+          block(deck,p.trim,x,1.55,z + side*.105,.052,1.44,.035);
+          block(deck,p.oldSurface,x,.77,z + side*.12,1.72,.14,.29);
         }
       }
       if (floor > 0) {
         for (const x of [-1.63,1.62]) {
-          block(deck,p.plaster,x,.21,5.42,2.70,.22,1.18);
+          block(deck,p.oldSurface,x,.21,5.42,2.70,.22,1.18);
           for (let post = 0; post < 11; post++) {
             block(deck,p.metal,x-1.22 + post*.244,.72,5.97,.039,.88,.042);
           }
@@ -372,16 +425,25 @@ function makeSite(scene, p, machine) {
       for (const side of [-1,1]) block(ties,p.dark,x+.22*side,-1.22,z,.086,.10,.09);
     }
   }
+  const steelBars = [];
   for (const y of [-4.21,-3.85]) {
     for (let x = -10.2; x <= 10.3; x += .44) {
-      pipe(reinforcement,p.rebar,.043,v(x,y,-7.77),v(x,y,7.77));
+      steelBars.push([v(x,y,-7.77),v(x,y,7.77)]);
       if (y < -4) {
-        pipe(reinforcement,p.rebar,.043,v(x,y,-7.77),v(x,-3.43,-7.77));
-        pipe(reinforcement,p.rebar,.043,v(x,y,7.77),v(x,-3.43,7.77));
+        steelBars.push([v(x,y,-7.77),v(x,-3.43,-7.77)], [v(x,y,7.77),v(x,-3.43,7.77)]);
       }
     }
-    for (let z = -7.6; z <= 7.7; z += .45) pipe(reinforcement,p.rebar,.043,v(-10.37,y + .041,z),v(10.37,y+.041,z));
+    for (let z = -7.6; z <= 7.7; z += .45) steelBars.push([v(-10.37,y+.041,z),v(10.37,y+.041,z)]);
   }
+  const cage = new InstancedMesh(cylinder,p.rebar,steelBars.length);
+  const barPose = new Object3D();
+  steelBars.forEach(([from,to],index) => {
+    pipePoints(barPose,.043,from,to);
+    barPose.updateMatrix();
+    cage.setMatrixAt(index,barPose.matrix);
+  });
+  cage.castShadow = cage.receiveShadow = true;
+  reinforcement.add(cage);
   for (const x of [-9,-6,-3,0,3,6,9]) for (const z of [-6,-2,2,6]) {
     block(reinforcement,p.concrete,x,-4.31,z,.22,.17,.24);
   }
@@ -407,10 +469,9 @@ function makeSite(scene, p, machine) {
   // The lowest tread vertex is .0541 above the machine origin.
   const apronTop=.22;
   block(site,p.soil,-30.5,apronTop-.51,10.98,88,.86,3.68);
-  const roadPlate=material(0x657168,.96,.13);
   for(let i=0;i<44;i++) {
     const x=-73.5+2*i;
-    block(site,roadPlate,x,apronTop-.04,10.98,1.99,.08,3.66);
+    block(site,p.roadPlate,x,apronTop-.04,10.98,1.99,.08,3.66);
     // Worn edges on the haul mats distinguish the equipment pad from the sidewalk.
     for(const z of [9.22,12.72]) block(site,p.oldSurface,x,apronTop+.003,z,1.68,.006,.045,false);
   }
@@ -419,14 +480,23 @@ function makeSite(scene, p, machine) {
   machine.root.position.set(-5.4,apronTop-.0541,10.98);
   machine.root.rotation.y=.14;
   const sideTree = group(site);
-  for (const [x,z] of [[-24,7.1],[-19.7,7.9],[20.8,11.4],[23,7.8],[26.7,10],[-26,-6.2]]) {
+  const trees = [[-24,7.1],[-19.7,7.9],[20.8,11.4],[23,7.8],[26.7,10],[-26,-6.2]];
+  const crowns = [[0,2.81,0,.71],[-.67,2.55,.21,.58],[.64,2.66,.12,.61],[-.25,3.18,-.28,.59],
+    [.32,2.57,-.46,.58],[.09,2.79,.51,.57],[-.89,2.61,-.15,.39],[.70,2.93,-.24,.40],
+    [.21,3.31,.29,.42],[-.43,2.96,.64,.40],[-.51,2.69,-.53,.40],[.42,2.46,.64,.37]];
+  const foliage = instances(sideTree,p.green,new THREE.IcosahedronGeometry(1,1),trees.length*crowns.length,[1,1,1],true);
+  const leafTint = new THREE.Color();
+  for (const [index,[x,z]] of trees.entries()) {
     pipe(sideTree,p.wood,.135,v(x,0,z),v(x,2.18,z));
-    for (const [dx,dy] of [[0,2.82],[.51,2.58],[-.50,2.60]]) {
-      const crown = new Mesh(new THREE.IcosahedronGeometry(1.17,1),p.green);
-      crown.position.set(x+dx,dy,z);
-      crown.scale.set(1.06,.89,1);
-      crown.castShadow = true;
-      sideTree.add(crown);
+    pipe(sideTree,p.wood,.061,v(x,1.47,z),v(x+.48,2.52,z+.14));
+    pipe(sideTree,p.wood,.058,v(x,1.62,z),v(x-.46,2.50,z+.11));
+    for (const [leaf,[dx,dy,dz,size]] of crowns.entries()) {
+      const angle = index * 2.4;
+      const offsetX = dx*Math.cos(angle) - dz*Math.sin(angle);
+      const offsetZ = dx*Math.sin(angle) + dz*Math.cos(angle);
+      const id = index*crowns.length+leaf;
+      foliage.write(id,x+offsetX,dy,z+offsetZ,[size,size*.87,size]);
+      foliage.batch.setColorAt(id,leafTint.setScalar(.78+((id*7)%9)*.025));
     }
   }
 
@@ -489,17 +559,22 @@ function instances(parent, paint, geometry, total, dimensions, shadow = false) {
 
 function makeTower(scene,p) {
   const shaft = group(scene,'현장 타설 코어와 주거 외피');
-  const slabs=instances(shaft,p.concrete,unit,towerLimit,[21.7,.28,15.6]);
-  const cores=instances(shaft,p.concrete,unit,towerLimit,[7.3,3.0,5.8]);
-  const columns=instances(shaft,p.concrete,unit,towerLimit*8,[.63,2.93,.68]);
-  const facade=instances(shaft,p.plaster,unit,towerLimit*4,[21.66,2.61,.13]);
-  const frontWindows=instances(shaft,p.newGlass,unit,towerLimit*16,[1.84,1.75,.10]);
-  const sideWindows=instances(shaft,p.mutedGlass,unit,towerLimit*12,[.09,1.68,1.77]);
-  const windowDividers=instances(shaft,p.trim,unit,towerLimit*24,[.055,1.79,.09]);
-  const balconies=instances(shaft,p.concrete,unit,towerLimit*8,[3.07,.18,1.13]);
-  const sideTrim=instances(shaft,p.dark,unit,towerLimit*2,[.095,.105,15.30]);
+  // Scale the repeated storeys around the ground plane. The crane and roof
+  // equipment still use their own dimensions above the taller structure.
+  const storeys = group(shaft);
+  storeys.scale.y = riseScale;
+  const slabs=instances(storeys,p.concrete,unit,towerLimit,[21.7,.28,15.6]);
+  const cores=instances(storeys,p.concrete,unit,towerLimit,[7.3,modelFloorHeight,5.8]);
+  const columns=instances(storeys,p.concrete,unit,towerLimit*8,[.63,2.93,.68]);
+  const facade=instances(storeys,p.plaster,unit,towerLimit*4,[21.66,2.61,.13]);
+  const frontWindows=instances(storeys,p.newGlass,unit,towerLimit*16,[1.84,1.75,.10]);
+  const sideWindows=instances(storeys,p.mutedGlass,unit,towerLimit*12,[.09,1.68,1.77]);
+  const windowDividers=instances(storeys,p.trim,unit,towerLimit*24,[.055,1.79,.09]);
+  const balconies=instances(storeys,p.concrete,unit,towerLimit*8,[3.07,.18,1.13]);
+  const sideTrim=instances(storeys,p.dark,unit,towerLimit*2,[.095,.105,15.30]);
+  const glassTint = new THREE.Color();
   for (let floor=0;floor<towerLimit;floor++) {
-    const y = floor*floorHeight;
+    const y = floor*modelFloorHeight;
     cores.write(floor,0,y+1.51,0);
     slabs.write(floor,0,y+.10,0);
     for (const [index,[x,z]] of [[-9.64,-6.83],[-9.64,6.83],[9.64,-6.83],[9.64,6.83],
@@ -509,7 +584,9 @@ function makeTower(scene,p) {
       facade.write(floor*4+2+side,side===0?-10.77:10.77,y+1.48,0,[.13,2.61,15.31]);
       for (let i=0;i<8;i++) {
         const x=-8.93+i*2.55;
-        frontWindows.write(floor*16+side*8+i,x,y+1.62,z+Math.sign(z)*.10);
+        const pane = floor*16+side*8+i;
+        frontWindows.write(pane,x,y+1.62,z+Math.sign(z)*.10);
+        frontWindows.batch.setColorAt(pane,glassTint.setScalar(.76+((i*7+floor*11+side)%9)*.028));
         windowDividers.write(floor*24+side*12+i,x,y+1.62,z+Math.sign(z)*.16);
       }
       for (let i=0;i<6;i++) {
@@ -522,7 +599,7 @@ function makeTower(scene,p) {
   }
   const batches=[slabs,cores,columns,facade,frontWindows,sideWindows,windowDividers,balconies,sideTrim];
   batches.forEach(({batch})=>batch.computeBoundingSphere());
-  const lobby = group(shaft,'1층 현관');
+  const lobby = group(storeys,'1층 현관');
   block(lobby,p.dark,0,1.33,7.95,3.45,2.52,.20);
   block(lobby,p.newGlass,-.70,1.32,8.10,1.29,2.25,.08);
   block(lobby,p.newGlass,.70,1.32,8.10,1.29,2.25,.08);
@@ -536,9 +613,22 @@ function makeTower(scene,p) {
   for (const z of [-7.34,7.34]) block(roof,p.concrete,0,.48,z,21.17,.97,.32);
   for (const x of [-10.29,10.29]) block(roof,p.concrete,x,.49,0,.32,.98,14.73);
   const active = group(shaft,'거푸집과 클라이밍 크레인');
-  block(active,p.concrete,0,.10,0,21.7,.28,15.6);
+  const slabEdge = material(0xb6b9b7,.88);
+  const castingSeam = material(0x969e9e,.92);
+  const safetyRail = material(0xc9892d,.62,.14);
+  block(active,slabEdge,0,.07,0,21.7,.24,15.6);
+  block(active,p.concrete,0,.205,0,21.67,.055,15.57);
+  for (const x of [-7.15,-3.62,0,3.62,7.15]) {
+    block(active,castingSeam,x,.234,0,.021,.004,15.50,false);
+  }
+  for (const z of [-4.35,4.35]) {
+    block(active,castingSeam,0,.234,z,21.55,.004,.021,false);
+  }
   block(active,p.concrete,0,1.44,0,7.23,3.2,5.75);
   block(active,p.concrete,0,3.17,0,7.46,.22,5.95);
+  for (const z of [-2.88,2.88]) {
+    for (const x of [-2.45,0,2.45]) block(active,castingSeam,x,1.57,z,.018,2.74,.004,false);
+  }
   for (const x of [-8.9,-4.65,0,4.65,8.9]) for (const z of [-6.73,6.73]) {
     for (const dx of [-.17,.17]) for (const dz of [-.16,.16]) {
       pipe(active,p.rebar,.033,v(x+dx,.10,z+dz),v(x+dx,1.46,z+dz));
@@ -551,13 +641,13 @@ function makeTower(scene,p) {
   // Edge rails are fixed to the work deck. Keep the load bay inside them.
   for (const side of [-1,1]) {
     for (let x=-10.4;x<=10.4;x+=2.6) {
-      block(active,p.amber,x,.85,side*7.5,.085,1.25,.085);
+      block(active,safetyRail,x,.85,side*7.5,.085,1.25,.085);
     }
     for (const y of [.86,1.46]) {
-      block(active,p.amber,0,y,side*7.5,20.85,.07,.07);
-      block(active,p.amber,side*10.4,y,0,.07,.07,15.02);
+      block(active,safetyRail,0,y,side*7.5,20.85,.07,.07);
+      block(active,safetyRail,side*10.4,y,0,.07,.07,15.02);
     }
-    for (const z of [-3.75,0,3.75]) block(active,p.amber,side*10.4,.85,z,.085,1.25,.085);
+    for (const z of [-3.75,0,3.75]) block(active,safetyRail,side*10.4,.85,z,.085,1.25,.085);
   }
   const growing=group(shaft,'타설 중인 층');
   block(growing,p.concrete,0,1.5,0,7.3,3,5.8);
@@ -573,7 +663,7 @@ function makeTower(scene,p) {
       const fraction=elevation-floors;
       growing.visible=working && fraction>.001;
       growing.position.y=floors*floorHeight;
-      growing.scale.y=Math.max(.001,fraction);
+      growing.scale.y=riseScale*Math.max(.001,fraction);
       const visibleExterior=Math.max(0,floors-(working?5:0));
       slabs.batch.count=floors;
       cores.batch.count=floors;
@@ -782,17 +872,18 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(41,1,.14,3100);
   const palette=makePalette();
-  const ambient=new THREE.HemisphereLight(0xe9f4fa,0x827d66,1.85);
+  const materialsReady=loadSiteMaterials(palette,renderer);
+  const ambient=new THREE.HemisphereLight(0xdce9f5,0xc9bba8,1.28);
   scene.add(ambient);
-  const sun=new THREE.DirectionalLight(0xffedd1,2.95);
-  sun.position.set(-36,66,30);
+  const sun=new THREE.DirectionalLight(0xfff1da,2.65);
+  sun.position.set(-49,66,54);
   sun.castShadow=true;
-  sun.shadow.mapSize.set(mobile?1024:1536,mobile?1024:1536);
+  sun.shadow.mapSize.setScalar(mobile?1024:2048);
   Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:160});
   sun.shadow.bias=-.00012;
-  sun.shadow.normalBias=.028;
+  sun.shadow.normalBias=.019;
   scene.add(sun,sun.target);
-  const fill=new THREE.DirectionalLight(0xb9d8ef,1.02);
+  const fill=new THREE.DirectionalLight(0xc8dcec,.53);
   fill.position.set(13,9,-18);
   scene.add(fill);
 
@@ -804,7 +895,7 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
   const cloudMap=new THREE.TextureLoader().load(new URL('./sky-cumulus.webp',import.meta.url).href);
   cloudMap.colorSpace=THREE.SRGBColorSpace;
   const clouds=makeClouds(scene,cloudMap);
-  const updateSky=createSky(scene,cloudMap,makeBirds(scene));
+  const updateSky=createSky(scene,cloudMap,makeBirds(scene),mobile,riseScale);
   let aspect=1;
   let viewSize='';
   let groundShadowView=null;
@@ -890,7 +981,7 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
     camera.position.copy(cameraGoal);
     camera.lookAt(target);
     camera.updateMatrixWorld();
-    updateSky(camera,renderer,atElevation,time,workDeck,towerLimit,wingTime);
+    updateSky(camera,atElevation,time,workDeck,towerLimit,wingTime);
     renderer.render(scene,camera);
   }
 
@@ -900,5 +991,5 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
     event.preventDefault();
     if (onLost) onLost();
   });
-  return {render,resize,rotate};
+  return {render,resize,rotate,materialsReady};
 }
