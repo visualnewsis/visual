@@ -11,7 +11,7 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
   let w=0,h=0,ratio=1,projection,groups=[],selected='',flat=false,scale=1,rotation=[-115,-18,0],pan=[0,0],active=true,spinning=false,frame=0,last=0,dirty=true;
   const graticule=d3.geoGraticule10(),flatGrid=d3.geoGraticule().step([30,30])(),sphere={type:'Sphere'},elements=new Map(),pointers=new Map(),pulsed=new Map();
   let gesture=null,dragged=false,drawnPoints=[],reserved=[],introDone=false,guideReady=false,guideFailed=false,lastScope=null,viewTouched=false;
-  let surface,introEnd=0,allowIntro=false,mobile=false,compact=false,peek=0;
+  let skyPhase=0,surface,introEnd=0,allowIntro=false,mobile=false,compact=false,peek=0;
   function addSurface(){surface=window.NewsmapSurface(wrap,request);request();}
   const stars=Array.from({length:115},(_,i)=>({x:((i*73.213+17)%997)/997,y:((i*137.9+53)%991)/991,r:i%19===0?1.5:i%3===0?.9:.5,a:i%7===0?.65:.25}));
   function circle(x,y,r){ctx.beginPath();ctx.arc(x,y,Math.max(0,r),0,Math.PI*2);}
@@ -49,6 +49,15 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
     }else projection=d3.geoOrthographic().translate(center).scale(radius*scale).rotate(rotation).clipAngle(90).precision(.5);
     return {mobile,center,radius:radius*scale,usable};
   }
+  // A full repeat has the same pixels at either end. Keep the sky still
+  // during country centering, zoom, and reduced-motion navigation.
+  function turn(degrees){
+    rotation[0]+=degrees;
+    if(!media.matches){
+      skyPhase=(skyPhase+degrees/(mobile?200:360))%1;
+      if(skyPhase<0)skyPhase+=1;
+    }
+  }
   function draw(time){
     frame=0;if(!active)return;
     let delta=0;
@@ -57,17 +66,17 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
       last=time;dirty=true;
       if(introEnd){
         const remaining=Math.max(0,introEnd-time);
-        rotation[0]+=delta*(mobile ? .0008 : .0012)*Math.min(1,remaining/900);
+        turn(delta*(mobile ? .0008 : .0012)*Math.min(1,remaining/900));
         if(!remaining)stop();
-      }else rotation[0]+=delta*.0028;
+      }else turn(delta*.0028);
     }
     if(!dirty&&!spinning)return;dirty=false;
     if(!w||!h)return;
     let view=configure();if(!introDone&&guideReady)view=beginGuide(view);
     const {center,radius,usable}=view;
     ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
-    const relief=!flat&&surface?.globe(w,h,ratio,view,rotation,delta);
-    if(!flat&&!surface)for(const s of stars){ctx.fillStyle='rgba(180,225,235,'+s.a+')';circle(s.x*w,s.y*h,s.r);ctx.fill();}
+    const relief=!flat&&surface?.globe(w,h,ratio,view,rotation,skyPhase);
+    if(!flat&&!surface)for(const s of stars){ctx.fillStyle='rgba(180,225,235,'+s.a+')';circle(((s.x-skyPhase+1)%1)*w,s.y*h,s.r);ctx.fill();}
     const path=d3.geoPath(projection,ctx);
     if(!flat){
       const halo=ctx.createRadialGradient(center[0],center[1],radius*.98,center[0],center[1],radius*1.15);
@@ -205,7 +214,7 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
     if(['+','=','-'].includes(e.key)){e.preventDefault();zoom(e.key==='-'?1/1.2:1.2);return;}
     if(e.key==='Home'){e.preventDefault();home();return;}
     const steps={ArrowLeft:[12,0],ArrowRight:[-12,0],ArrowUp:[0,-10],ArrowDown:[0,10]};
-    if(!steps[e.key])return;e.preventDefault();stop();interact();const [dx,dy]=steps[e.key];if(flat){pan[0]+=dx*3;pan[1]-=dy*3;}else{rotation[0]+=dx;rotation[1]=Math.max(-85,Math.min(85,rotation[1]+dy));}request();
+    if(!steps[e.key])return;e.preventDefault();stop();interact();const [dx,dy]=steps[e.key];if(flat){pan[0]+=dx*3;pan[1]-=dy*3;}else{turn(dx);rotation[1]=Math.max(-85,Math.min(85,rotation[1]+dy));}request();
   });
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;stop();interact();pointers.set(e.pointerId,[e.clientX,e.clientY]);canvas.setPointerCapture(e.pointerId);
@@ -215,7 +224,10 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
     if(!pointers.has(e.pointerId)||!gesture)return;
     pointers.set(e.pointerId,[e.clientX,e.clientY]);const points=[...pointers.values()];
     if(points.length===2&&gesture.points.length===2){const distance=p=>Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);scale=clampScale(gesture.scale*distance(points)/Math.max(1,distance(gesture.points)));dragged=true;}
-    else if(points.length===1&&gesture.points.length===1){const dx=e.clientX-gesture.points[0][0],dy=e.clientY-gesture.points[0][1];if(Math.hypot(dx,dy)>6)dragged=true;if(flat)pan=[gesture.pan[0]+dx,gesture.pan[1]+dy];else rotation=[gesture.rotation[0]+dx*.3,Math.max(-85,Math.min(85,gesture.rotation[1]-dy*.3)),0];}
+    else if(points.length===1&&gesture.points.length===1){const dx=e.clientX-gesture.points[0][0],dy=e.clientY-gesture.points[0][1];if(Math.hypot(dx,dy)>6)dragged=true;if(flat)pan=[gesture.pan[0]+dx,gesture.pan[1]+dy];else{
+        turn(gesture.rotation[0]+dx*.3-rotation[0]);
+        rotation[1]=Math.max(-85,Math.min(85,gesture.rotation[1]-dy*.3));
+      }}
     request();
   });
   function chooseNearby(point){

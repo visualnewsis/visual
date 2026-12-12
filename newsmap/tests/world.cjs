@@ -109,6 +109,28 @@ console.log('PASS: reporting period, country counts and latest-publication ranki
   begin([asia],true,{intro:true});assert.ok(!spinning());
   reduced=true;begin([asia],false,{intro:true});assert.ok(!spinning());
   console.log('PASS: finite first spin, explicit spin, reading, zoom, background, flat and reduced motion.');
+  // Simulate more than two revolutions. A wrapped texture offset must
+  // advance continuously, even past the previous back-and-forth limit.
+  let phase;
+  sandbox.NewsmapSurface=()=>({globe(w,h,ratio,view,rotation,value){phase=value;}});
+  reduced=false;
+  begin([asia],false);renderer.addSurface();renderer.spin();drawAt(100);
+  let total=0;
+  for(let i=1;i<=540;i++){
+    const previous=phase;
+    drawAt(100+i*500);
+    assert.ok(phase>=0&&phase<1);
+    const step=(phase-previous+1)%1;
+    assert.ok(Math.abs(step-1.4/360)<1e-9,'Background reversed or jumped');
+    total+=step;
+  }
+  assert.ok(total>2);
+  const stopped=phase;
+  renderer.stop();renderer.zoom(1.2);drawAt(271000);assert.equal(phase,stopped);
+  renderer.focus([30,30]);drawAt(272000);assert.equal(phase,stopped);
+  reduced=true;canvas.listeners.keydown({key:'ArrowLeft',preventDefault(){}});drawAt(273000);
+  assert.equal(phase,stopped,'Reduced motion keeps the sky still');
+  console.log('PASS: continuous sky across two wraps, stop, zoom, selection and reduced motion.');
   reduced=false;mobile=true;compact=true;bounds={left:0,top:0,width:320,height:428};
   for(const [height,drawerPeek] of [[428,150],[428,52],[314,52]]){
     bounds.height=height;peek=drawerPeek;begin([{...group('compact',false),center:[115,18]}],false);drawAt(60000);

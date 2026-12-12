@@ -5,7 +5,7 @@ window.NewsmapSurface=(wrap,redraw)=>{
   sky.className='world-sky';earth.className='world-relief';
   for(const c of [sky,earth])c.setAttribute('aria-hidden','true');
   wrap.prepend(sky,earth);
-  let skySize='',paint,ready=false,offset=0;
+  let skySize='',paint,ready=false;
   const relief=new Image();
   relief.decoding='async';
   relief.onload=()=>{ready=true;redraw();};
@@ -16,8 +16,11 @@ window.NewsmapSurface=(wrap,redraw)=>{
     const key=[w,h,ratio,mobile].join('/');
     if(skySize===key)return;
     skySize=key;
-    sky.width=Math.round((w+64)*ratio);sky.height=Math.round(h*ratio);
-    const c=sky.getContext('2d');c.scale(ratio,ratio);c.translate(32,0);
+    // Paint one repeat and copy it exactly once. This keeps the seam invisible
+    // without redrawing stars or allocating new canvases on each frame.
+    const tile=Math.round(w*ratio);
+    sky.width=tile*2;sky.height=Math.round(h*ratio);
+    const c=sky.getContext('2d');c.scale(tile/w,sky.height/h);
     let seed=712;
     const random=()=>((seed=seed*16807%2147483647)/2147483647);
     function glow(x,y,r,color){
@@ -25,14 +28,16 @@ window.NewsmapSurface=(wrap,redraw)=>{
       g.addColorStop(0,color);g.addColorStop(1,'#00000000');
       c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
     }
-    glow(.26*w,.54*h,.6*w,'#12477866');
-    glow(.78*w,.28*h,.46*w,'#19406588');
-    for(let i=0;i<w*h/760;i++){
-      const x=random()*(w+64)-32,y=random()*h;
-      const r=.22+random()**5*.9;
+    function star(x,y,r,alpha){
       if(r>1.04)glow(x,y,5,'#8dd8ff88');
-      c.fillStyle='rgba(211,235,255,'+(.16+random()*.65)+')';
+      c.fillStyle='rgba(211,235,255,'+alpha+')';
       c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill();
+    }
+    for(let i=0;i<w*h/760;i++){
+      const x=random()*w,y=random()*h,r=.22+random()**5*.9,alpha=.16+random()*.65;
+      star(x,y,r,alpha);
+      if(x<5)star(x+w,y,r,alpha);
+      if(x>w-5)star(x-w,y,r,alpha);
     }
     function planet(x,y,r,rings){
       c.save();c.translate(x,y);c.rotate(-.34);c.scale(r,r);
@@ -58,9 +63,14 @@ window.NewsmapSurface=(wrap,redraw)=>{
       }
       c.restore();
     }
-    if(!mobile&&w>570)planet(w*.12,h*.68,Math.min(w*.015,17),false);
-    if(!mobile&&w>640)planet(w*.85,Math.max(130,h*.24),Math.min(w*.029,34),true);
-    else if(mobile&&w>350&&h>510)planet(w*.81,86,10,true);
+    // Distant decorative motifs, not an ephemeris or a scale model.
+    c.globalAlpha=.8;
+    if(!mobile&&w>570)planet(w*.075,h*.67,Math.min(w*.004,4),false);
+    if(!mobile&&w>640)planet(w*.925,Math.max(108,h*.185),Math.min(w*.009,10),true);
+    else if(mobile&&w>350&&h>510)planet(w*.89,86,4.5,true);
+    c.globalAlpha=1;c.resetTransform();
+    c.clearRect(tile,0,tile,sky.height);
+    c.drawImage(sky,0,0,tile,sky.height,tile,0,tile,sky.height);
   }
 
   // Inverse orthographic projection, using exactly the camera of d3.geoOrthographic.
@@ -123,10 +133,9 @@ window.NewsmapSurface=(wrap,redraw)=>{
   }
   earth.addEventListener('webglcontextlost',event=>{event.preventDefault();paint=null;redraw();});
   earth.addEventListener('webglcontextrestored',()=>{paint=undefined;redraw();});
-  function globe(w,h,ratio,{center,radius,mobile},rotation,delta){
+  function globe(w,h,ratio,{center,radius,mobile},rotation,skyPhase){
     stars(w,h,ratio,mobile);
-    offset+=delta*.000018;
-    sky.style.transform='translateX('+(-32-25*Math.sin(offset))+'px)';
+    sky.style.transform='translateX('+(-skyPhase*w)+'px)';
     if(!ready)return false;
     const width=Math.round(w*ratio),height=Math.round(h*ratio);
     if(earth.width!==width||earth.height!==height){earth.width=width;earth.height=height;}

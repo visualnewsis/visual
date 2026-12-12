@@ -11,7 +11,7 @@
     if(!loading)loading=(async()=>{
       // List/data state is independent from geographic rendering.
       if(!window.NewsmapWorldRules)await load('world-core.js?v=20261114-4');
-      if(!window.NewsmapWorld)await load('world.js?v=20261212-earth');
+      if(!window.NewsmapWorld)await load('world.js?v=20261213-sky');
       view=window.NewsmapWorld(world);
       view.restore();
       return view;

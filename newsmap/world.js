@@ -157,12 +157,12 @@ window.NewsmapWorld=root=>{
       if(!window.d3?.geoOrthographic){if(!window.d3?.range)await loadScript('vendor/d3-array.min.js');await loadScript('vendor/d3-geo.min.js');}
       if(!window.NEWSMAP_WORLD_GEOGRAPHY)await loadScript('data/world-geography.js?v=20261114-4');
       geometry=window.NEWSMAP_WORLD_GEOGRAPHY;countries=geometry.countries;
-      if(!window.NewsmapGlobe)await loadScript('world-globe.js?v=20261212-earth');
+      if(!window.NewsmapGlobe)await loadScript('world-globe.js?v=20261213-sky');
       renderer=window.NewsmapGlobe(root,geometry,id=>select(id,true));renderer.setActive(active&&!document.hidden);
       $('world-map-notice').hidden=true;$('world-retry').hidden=true;root.querySelector('.world-controls').hidden=false;root.querySelector('.world-map-legend').hidden=false;
       render(false);if(state.country&&countries[state.country])renderer.focus(countries[state.country].center);
       // Enhancement failures never delay country selection or the article list.
-      loadScript('world-surface.js?v=20261212-earth').then(()=>renderer.addSurface()).catch(()=>{});
+      loadScript('world-surface.js?v=20261213-sky').then(()=>renderer.addSurface()).catch(()=>{});
     }catch{
       root.querySelector('.world-controls').hidden=true;root.querySelector('.world-map-legend').hidden=true;
       $('world-map-notice').hidden=false;$('world-map-notice').textContent='지도를 불러오지 못했습니다. 뉴스 목록은 계속 이용할 수 있습니다.';$('world-retry').hidden=false;

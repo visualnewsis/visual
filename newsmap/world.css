@@ -140,7 +140,7 @@
 /* Globe layers share the projection canvas bounds. */
 .world-workspace:not(.world-flat-mode) .world-stage{background:radial-gradient(ellipse at 50% 46%,#122d4b,#071327 62%,#030b18)}
 .world-sky,.world-relief{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.world-sky{width:calc(100% + 64px)}
+.world-sky{width:200%;max-width:none}
 .world-flat-mode .world-sky,.world-flat-mode .world-relief{display:none}
 #world-canvas{position:relative}
 .world-space-heading h2{font-weight:700;letter-spacing:-.045em;line-height:1.28}
