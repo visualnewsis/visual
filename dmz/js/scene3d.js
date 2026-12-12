@@ -4,8 +4,8 @@ import {
   W, Terrain, rawHeight, noise, riverZ, roadX, wallZ, fenceZ, forestMask, rng, smooth, lerp,
   drapeStrip, geomFrom, linePts, circlePts,
 } from './terrain.js?v=20261027-forest3';
-import { buildFence, concertinaGeometry } from './fence.js?v=20261212-understory';
-import { buildVegetation } from './vegetation.js?v=20261212-understory';
+import { buildFence, concertinaGeometry } from './fence.js?v=20261212-ground-leaves';
+import { buildVegetation } from './vegetation.js?v=20261212-ground-leaves';
 import { createSurfaceDetail } from './surface-detail.js?v=20261027-forest3';
 
 export const COLORS = {
@@ -23,7 +23,7 @@ export const SPOTS = {
 
 const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-export function createWorld(canvas, { low, foliageImage, groundImage, understoryImage }) {
+export function createWorld(canvas, { low, foliageImage, groundImage }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
   renderer.localClippingEnabled = true;
   renderer.setClearColor(COLORS.sky, 1);
@@ -187,7 +187,7 @@ export function createWorld(canvas, { low, foliageImage, groundImage, understory
   }
 
   // ---------- 수목 (인스턴싱) ----------
-  const trees = buildVegetation(terrain, { low, cutPlanes, foliageImage, understoryImage });
+  const trees = buildVegetation(terrain, { low, cutPlanes, foliageImage });
   trees.forEach(m => scene.add(m));
 
   // ---------- 경계선 (남방한계선·군사분계선·북방한계선) ----------

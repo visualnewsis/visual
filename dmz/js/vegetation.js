@@ -189,18 +189,76 @@ export function grassTuft(bladeCount) {
   return geo;
 }
 
-function understoryCards(variant) {
-  const parts = [[-.24,.31,-.17,1.44,.67],[.19,.36,.14,1.60,.75]].map(([x,y,z,w,h],i)=>{
-    const geo=card(x,y,z,w,h,0);
-    const uv=geo.attributes.uv;
-    const tile=(variant+i*2)%4;
-    for(let n=0;n<uv.count;n++) uv.setXY(n,(uv.getX(n)+tile%2)/2,(uv.getY(n)+1-Math.floor(tile/2))/2);
-    return paint(geo,'#ffffff',0,.7,.82,1.04);
-  });
-  return merge(parts);
+// Each leaf has a curved midrib and two folded sides, rooted at ground level.
+function leafyClump(seed, leafCount) {
+  const random=rng(seed), positions=[], colors=[], indices=[];
+  const stem=new THREE.Color('#404d30'), leaf=new THREE.Color('#737b4f');
+  const tint=new THREE.Color();
+  for(let i=0;i<leafCount;i++){
+    const angle=i*2.4+random()*.7, dx=Math.cos(angle), dz=Math.sin(angle);
+    const length=.23+random()*.39, height=.23+random()*.24, width=.023+random()*.032;
+    const first=positions.length/3, rootX=(random()-.5)*.16, rootZ=(random()-.5)*.16;
+    for(let j=0;j<=10;j++){
+      const t=j/10, spread=length*t**1.35, half=width*Math.sin(t*Math.PI)**.82;
+      const y=height*(Math.sin(t*Math.PI*.81)+.12*t);
+      for(const side of [-1,0,1]){
+        positions.push(rootX+dx*spread-dz*side*half,y-Math.abs(side)*half*.35,rootZ+dz*spread+dx*side*half);
+        tint.copy(stem).lerp(leaf,t*.80).multiplyScalar(side===1?.86:1);
+        colors.push(tint.r,tint.g,tint.b);
+      }
+      if(j>0){
+        const k=first+j*3;
+        indices.push(k-3,k,k-2,k-2,k,k+1,k-2,k+1,k-1,k-1,k+1,k+2);
+      }
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  return geo;
 }
 
-export function buildVegetation(terrain, { low, cutPlanes, foliageImage, understoryImage }) {
+function fernPatch(seed) {
+  const random=rng(seed), positions=[], colors=[], indices=[];
+  const dark=new THREE.Color('#526139'), light=new THREE.Color('#838b56'), tint=new THREE.Color();
+  function vertex(x,y,z,brightness){
+    positions.push(x,y,z);tint.copy(dark).lerp(light,brightness);
+    colors.push(tint.r,tint.g,tint.b);
+    return positions.length/3-1;
+  }
+  for(let frond=0;frond<8;frond++){
+    const angle=frond*2.4+random()*.45, dx=Math.cos(angle), dz=Math.sin(angle);
+    const length=.30+random()*.36, height=.28+random()*.22;
+    let previous;
+    for(let j=0;j<=10;j++){
+      const t=j/10, x=dx*length*t, z=dz*length*t, y=height*Math.sin(t*2.25);
+      const edge=.008*(1-.9*t),left=vertex(x-dz*edge,y,z+dx*edge,.25+t*.4);
+      const right=vertex(x+dz*edge,y,z-dx*edge,.25+t*.4);
+      if(j)indices.push(previous,left,previous+1,previous+1,left,right);
+      previous=left;
+      if(j<2||j===10)continue;
+      const span=.12*Math.sin(Math.PI*t)**.75*(.9+random()*.2);
+      for(const side of [-1,1]){
+        const tipX=x+dx*.074-dz*side*span, tipZ=z+dz*.074+dx*side*span;
+        const midX=(x+tipX)*.5,midZ=(z+tipZ)*.5;
+        const base=side>0?left:right;
+        const a=vertex(midX-dx*.017,y+.024,midZ-dz*.017,.30+t*.32);
+        const crest=vertex(midX,y+.034,midZ,.44+t*.35);
+        const b=vertex(midX+dx*.017,y+.020,midZ+dz*.017,.26+t*.31);
+        const tip=vertex(tipX,y+.016+.024*t,tipZ,.40+t*.31);
+        indices.push(base,a,crest,a,tip,crest,base,crest,b,crest,tip,b);
+      }
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function buildVegetation(terrain, { low, cutPlanes, foliageImage }) {
   const R = rng(27);
   const target = low ? 11000 : 22000;
   const items = [];
@@ -302,28 +360,17 @@ export function buildVegetation(terrain, { low, cutPlanes, foliageImage, underst
     make(foliageCards(501+v*17,low,true,!foliageImage),mine.filter(near),foliageImage?leafColors:conCols,scale,leafMat);
     make(treeDetail.geometry,mine.filter(stemNear),white,scale,treeDetail.material);
   }
-  const lowGrowthScale=(t,s)=>{
-    const k=.72+t.b*.70;
-    s.set(k,k,k);
-  };
-  if(understoryImage){
-    const map=new THREE.Texture(understoryImage);
-    map.colorSpace=THREE.SRGBColorSpace;
-    map.anisotropy=2;
-    map.needsUpdate=true;
-    const paint=new THREE.MeshPhongMaterial({
-      map,vertexColors:true,side:THREE.DoubleSide,alphaTest:.32,shininess:2,
-      emissive:'#ffffff',emissiveMap:map,emissiveIntensity:.12,clippingPlanes:cutPlanes,clipIntersection:true,
-    });
-    paint.onBeforeCompile=leafMat.onBeforeCompile;
-    paint.customProgramCacheKey=leafMat.customProgramCacheKey;
-    for(let i=0;i<4;i++){
-      make(understoryCards(i),shrubs.filter(t=>Math.floor(t.a*4)===i),leafColors,lowGrowthScale,paint);
-    }
-  }else{
-    const paint=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,clippingPlanes:cutPlanes,clipIntersection:true});
-    make(grassTuft(9),shrubs,white,lowGrowthScale,paint);
-  }
+  const lowGrowthPaint=new THREE.MeshLambertMaterial({
+    vertexColors:true,side:THREE.DoubleSide,clippingPlanes:cutPlanes,clipIntersection:true,
+  });
+  const lowGrowthForms=[grassTuft(11),leafyClump(53,10),fernPatch(82)];
+  lowGrowthForms.forEach((geometry,form)=>{
+    const patch=shrubs.filter(t=>Math.floor(t.b*97)%lowGrowthForms.length===form);
+    make(geometry,patch,white,(t,scale)=>{
+      const width=.65+t.c*.7;
+      scale.set(width,.86+t.a*.43,width*(.82+t.b*.32));
+    },lowGrowthPaint);
+  });
   // 수관 아래의 부드러운 접지 음영. 실시간 shadow map 없이 1개 draw call.
   const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d');
   const grad=ctx.createRadialGradient(32,32,3,32,32,30);grad.addColorStop(0,'rgba(64,74,53,.09)');grad.addColorStop(.5,'rgba(64,74,53,.035)');grad.addColorStop(1,'rgba(64,74,53,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);

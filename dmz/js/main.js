@@ -3,7 +3,7 @@
 // 예외: 사고 장면의 진동은 한 번 재생되는 시간 기반 이벤트.
 import * as THREE from './three.js?v=20261001-12';
 import { W, smooth, riverZ } from './terrain.js?v=20261027-forest3';
-import { createWorld, SPOTS } from './scene3d.js?v=20261212-understory';
+import { createWorld, SPOTS } from './scene3d.js?v=20261212-ground-leaves';
 import { createXray } from './xray.js?v=20261027-forest3';
 import { CameraRig, KEYS } from './camera.js?v=20261027-forest3';
 import { Scroller } from './scroll.js?v=20261027-forest3';
@@ -34,11 +34,10 @@ const loadEnvironmentImage = file => new Promise(resolve => {
   img.onload=()=>finish(img);img.onerror=()=>finish(null);
   img.src=new URL(`../images/web/${file}`,import.meta.url).href;
 });
-const [foliageImage,groundImage,understoryImage] = await Promise.all([
-  loadEnvironmentImage('foliage-cluster-v1.webp'),loadEnvironmentImage('ground-hillside-v2.webp'),
-  loadEnvironmentImage('understory-v1.webp')
+const [foliageImage,groundImage] = await Promise.all([
+  loadEnvironmentImage('foliage-cluster-v1.webp'),loadEnvironmentImage('ground-hillside-v2.webp')
 ]);
-const world = createWorld(canvas, { low, foliageImage, groundImage, understoryImage });
+const world = createWorld(canvas, { low, foliageImage, groundImage });
 const xray = createXray(world);
 const rig = new CameraRig(world.terrain);
 const scroller = new Scroller($('#story'));
@@ -83,7 +82,7 @@ labels.add('x-rem', '전사자 유해', new THREE.Vector3(xp.remains.x, xp.remai
 labels.add('m-mdl', '<b>군사분계선(MDL)</b>', gp(-4, W.MDL, 2.6), 'mint');
 const np = world.north.labelPts;
 labels.add('n-wall', '장벽', gp(np.wall[0], np.wall[1], 2.2));
-labels.add('n-wire', '철조망', gp(np.wire[0], np.wire[1], 1.4));
+labels.add('n-wire', '윤형 철조망(모식)', gp(np.wire[0], np.wire[1], 1.4));
 labels.add('n-road', '연결도로', gp(np.road[0], np.road[1], 1.2));
 labels.add('n-zone', '지뢰 매설 작업 구역(상징)', gp(np.zone[0], np.zone[1], 1), 'zone');
 labels.add('n-str', '군 구조물', gp(np.structure[0], np.structure[1], 2.4));
