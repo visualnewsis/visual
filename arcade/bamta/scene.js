@@ -141,7 +141,9 @@ export function buildScene(scene,art={}){
   sign('12\n9     •     3\n6',5.7,2.5,-5.88,.44,.44,0,'#ece8d9','#333c3d',48);
   sign('EXIT  →',7.73,2.57,-4,1.15,.28,-Math.PI/2,'#2d7862','#f4fff1');
   // Environmental wayfinding: paint and wall plaques never change walkable geometry.
-  sign('12F  /  NEWSROOM',-.8,2.55,-5.9,2.2,.24,0,'#24483f','#c8ddbc',68);
+  // Align the plaque with the whiteboard's top edge and bring its face clear of the frame.
+  box(-1.95,2.46,-5.87,2.2,.39,.14,mat('#18352f'));
+  sign('12F  /  NEWSROOM',-1.95,2.46,-5.795,2.2,.39,0,'#24483f','#e1efda',87);
   sign('ELEVATOR  →',11.5,2.35,-17.89,1.28,.22,0,'#24483f','#d5e8b9',65);
   for(const z of [-7,-10,-13,-16])box(12.84,.16,z,.012,.035,1.3,mat('#a4c58c',{emissive:'#a4c58c',emissiveIntensity:.15}));
   sign('편집국',8.85,1.65,-5.89,1,.28,0,'#e2ded0','#414b4a');

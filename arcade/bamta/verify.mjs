@@ -7,7 +7,7 @@ import {Mission,ROOMS,SPAWN,SEAT,CALL,onFloor} from './mission.js';
 import {buildScene} from './scene.js';
 import {OfficeAudio} from './sound.js';
 import {Dispatch,drawRoute} from './dispatch.js';
-import {nextCoworkerLine} from './dialogue.js';
+import {nextCoworkerLine,newspaperReaction} from './dialogue.js';
 
 const elements=new Map(),events={};let clock=0;
 const ctx=new Proxy({measureText:()=>({width:80}),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})});
@@ -18,7 +18,7 @@ globalThis.document=sandbox.document;
 const texture=new Three.Texture();
 const art={city:texture,stone:texture,steel:texture,wood:texture,plastic:texture,screen:texture,leafTextures:Array(4).fill(texture)};
 
-Object.assign(sandbox,{art,buildScene,OfficeAudio,Dispatch,drawRoute,nextCoworkerLine,ResizeObserver:class{observe(){}}});
+Object.assign(sandbox,{art,buildScene,OfficeAudio,Dispatch,drawRoute,nextCoworkerLine,newspaperReaction,ResizeObserver:class{observe(){}}});
 vm.createContext(sandbox);
 const read=f=>fs.readFileSync(new URL(f,import.meta.url),'utf8');
 vm.runInContext(read('./game.js').replace(/^import .*;\r?\n/gm,'')+'\nthis.test={reset,player,mission,free,move,frame,keys,interact,prompt,world};',sandbox);
@@ -37,6 +37,21 @@ for(const npc of [g.world.woman,g.world.coworker,...g.world.workers,g.world.boss
 }
 function tick(n=1){for(let i=0;i<n;i++){clock+=1000/60;g.frame(clock);}}
 function walk(x,z){let i=0;while(Math.hypot(g.player.x-x,g.player.z-z)>.09&&i++<2000){g.player.yaw=Math.atan2(-(x-g.player.x),-(z-g.player.z));g.keys.add('KeyW');tick();}g.keys.clear();assert.ok(i<2000,`route blocked at ${g.player.x},${g.player.z} toward ${x},${z}`);}
+// Check all four lines and the newspaper response at each seated coworker's desk.
+for(const npc of g.world.workers){
+  const casual=npc.id==='desk';
+  Object.assign(g.player,{x:npc.base.x+1.1,z:npc.base.z});
+  tick(32);
+  for(let i=0;i<4;i++){
+    g.interact();
+    const line=element('#toast').textContent;
+    assert.match(line,/^동료: /);
+    assert.equal(/요[.?!]$/.test(line),!casual,line);
+  }
+  element('#swing').onclick();
+  assert.match(element('#toast').textContent,casual?/내려 봐\.$/:/내려 주세요\.$/);
+}
+g.reset();
 // Exercise the greeting through the same interaction used by keyboard and touch.
 const greeter=g.world.woman;
 Object.assign(g.player,{x:greeter.base.x,z:greeter.base.z+1.2});
