@@ -71,22 +71,37 @@ function beamBetween(mesh, from, to) {
 
 function drawBodyBadge(body) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 128;
+  canvas.width = 640;
+  canvas.height = 176;
   const context = canvas.getContext('2d');
-  context.strokeStyle = context.fillStyle = '#201e1a';
-  context.lineWidth = 7;
-  context.strokeRect(7, 7, canvas.width - 14, canvas.height - 14);
-  context.font = '400 87px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillText('주현 건설', canvas.width / 2, canvas.height / 2 + 2);
+  const name = '주현 건설';
+  const lineWeight = 12;
+  const gap = 8;
+  context.fillStyle = '#171713';
+  context.font = '300 128px "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
+  context.letterSpacing = '5px';
+  context.textAlign = 'left';
+  context.textBaseline = 'alphabetic';
+
+  // Align both rules with the visible ink, excluding the font's side bearings.
+  const metrics = context.measureText(name);
+  const inkWidth = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
+  const inkHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
+  const scale = Math.min((canvas.width - 56) / inkWidth, (canvas.height - 2 * (13 + lineWeight + gap)) / inkHeight);
+  const width = inkWidth * scale;
+  const x = (canvas.width - width) / 2;
+  const top = (canvas.height - inkHeight * scale) / 2 - gap - lineWeight;
+  context.fillRect(x, top, width, lineWeight);
+  context.fillRect(x, canvas.height - top - lineWeight, width, lineWeight);
+  context.translate(x, top + lineWeight + gap);
+  context.scale(scale, scale);
+  context.fillText(name, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
 
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const material = new MeshStandardMaterial({map, roughness: .72, transparent: true, depthWrite: false});
-  const badge = new Mesh(new THREE.PlaneGeometry(1.18, .295), material);
-  badge.position.set(-1.22, 1.066, 1.222);
+  const badge = new Mesh(new THREE.PlaneGeometry(1.40, .385), material);
+  badge.position.set(-1.18, 1.06, 1.222);
   body.add(badge);
 }
 

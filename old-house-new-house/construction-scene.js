@@ -1,6 +1,6 @@
 import * as THREE from '../dmz/js/lib/three.module.min.js';
-import {createSky} from './sky.js?v=20261212-height';
-import {createExcavator} from './excavator.js?v=20261212-materials';
+import {createSky} from './sky.js?v=20261212-sky';
+import {createExcavator} from './excavator.js?v=20261212-badge-lines';
 
 const {Vector3, Object3D, Group, Mesh, InstancedMesh, BoxGeometry, CylinderGeometry, MeshStandardMaterial} = THREE;
 const unit = new BoxGeometry(1,1,1);
@@ -809,41 +809,55 @@ function makeDistrict(scene) {
   return district;
 }
 
-function makeClouds(scene,map) {
-  const data=[[27,-25,-29,25],[72,19,-17,28],[171,15,-25,33],[226,-19,8,34],[303,-18,-32,32]];
-  return data.map(([floor,x,z,width],index)=>{
-    const paint=new THREE.SpriteMaterial({map, transparent:true,opacity:z>0?.88:.83,depthWrite:false});
+function makeClouds(scene,maps) {
+  const data=[[70,-24,7,31,0],[86,20,-24,39,0],[107,-28,-32,47,1],
+    [147,26,-29,54,1],[216,27,-16,47,1],[240,-24,12,39,1],[245,29,12,32,0],
+    [279,-34,-31,69,2],[308,37,-21,57,2]];
+  return data.map(([floor,x,z,width,form],index)=>{
+    const paint=new THREE.SpriteMaterial({map:maps[form],transparent:true,depthWrite:false,toneMapped:false});
+    paint.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        diffuseColor.a*=smoothstep(0.,.10,vMapUv.y)*(1.-smoothstep(.90,1.,vMapUv.y));`);
+    };
     const sprite=new THREE.Sprite(paint);
-    sprite.scale.set(width,width*.40,1);
+    sprite.scale.set(width,width*.50,1);
+    sprite.renderOrder=5;
     scene.add(sprite);
     return {floor,x,z,sprite,phase:index*.73};
   });
 }
 
 function makeBirds(scene) {
-  const paint=material(0x3d4d4a);
+  const paint=material(0x506573,.68);
+  paint.side=THREE.DoubleSide;
+  const underside=material(0x8a9aa2,.69);
+  underside.side=THREE.DoubleSide;
   const shape = new THREE.Shape();
-  shape.moveTo(0,0);
-  shape.lineTo(.30,.12);
-  shape.lineTo(.83,.20);
-  shape.lineTo(1.06,.16);
-  shape.lineTo(.58,-.10);
-  shape.lineTo(.14,-.15);
+  shape.moveTo(0,.05);
+  shape.quadraticCurveTo(.29,.22,.55,.22);
+  shape.quadraticCurveTo(.80,.25,1.02,.12);
+  shape.quadraticCurveTo(.85,.02,.63,-.045);
+  shape.quadraticCurveTo(.27,-.18,0,-.09);
   const wing=new THREE.ShapeGeometry(shape);
+  const headGeometry=new THREE.SphereGeometry(.12,7,5);
+  const bodyGeometry=new THREE.SphereGeometry(.18,8,6);
   return [0,1].map(index=>{
     const formation=group(scene);
     const birds=[];
-    for (let i=0;i<4;i++) {
+    for (let i=0;i<(index?4:7);i++) {
       const bird=group(formation);
-      bird.position.set(-i*1.74,-i*.44,-i*.52);
-      const body=new Mesh(new THREE.SphereGeometry(.14,7,5),paint);
-      body.scale.set(.8,.57,1.68);
-      bird.add(body);
-      const left=new Mesh(wing,paint);
-      const right=new Mesh(wing,paint);
+      bird.position.set(i*1.6,(i%2?-.38:.26)-i*.24,-i*.42);
+      bird.scale.setScalar(.74+(i%3)*.12);
+      bird.rotation.y=-.4+(i%3)*.16;
+      const body=new Mesh(bodyGeometry,paint);
+      body.scale.set(1.17,.66,1.50);
+      const head=new Mesh(headGeometry,paint);
+      head.position.set(-.16,.078,.13);
+      bird.add(body,head);
+      const left=new Mesh(wing,underside);
+      const right=new Mesh(wing,underside);
       left.scale.x=-1;
-      left.material=right.material=paint;
-      paint.side=THREE.DoubleSide;
       bird.add(left,right);
       birds.push([left,right]);
     }
@@ -892,10 +906,14 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
   const machine=createExcavator();
   const site=makeSite(scene,palette,machine);
   const tower=makeTower(scene,palette);
-  const cloudMap=new THREE.TextureLoader().load(new URL('./sky-cumulus.webp',import.meta.url).href);
-  cloudMap.colorSpace=THREE.SRGBColorSpace;
-  const clouds=makeClouds(scene,cloudMap);
-  const updateSky=createSky(scene,cloudMap,makeBirds(scene),mobile,riseScale);
+  const cloudLoader=new THREE.TextureLoader();
+  const cloudMaps=['stratus','cumulus','cirrus'].map(name=>{
+    const map=cloudLoader.load(new URL(`./sky-${name}-v2.webp`,import.meta.url).href);
+    map.colorSpace=THREE.SRGBColorSpace;
+    return map;
+  });
+  const clouds=makeClouds(scene,cloudMaps);
+  const updateSky=createSky(scene,cloudMaps,makeBirds(scene),mobile,riseScale);
   let aspect=1;
   let viewSize='';
   let groundShadowView=null;
@@ -914,7 +932,7 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
     renderer.setSize(rect.width,rect.height,false);
   }
 
-  function render({floor,elevation,siteTime,time,working,descentFloor,detail,detailTime,wingTime=time}) {
+  function render({floor,elevation,siteTime,time,working,descentFloor,detail,detailTime,wingTime=time,idleTime=0}) {
     resize();
     const onGround=floor===0 || (descentFloor!==null && descentFloor<14);
     const activeDetail=onGround && detail;
@@ -940,8 +958,12 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
       groundShadowView=atSite;
     }
     for (const {floor:alt,x,z,sprite,phase} of clouds) {
-      sprite.visible=atElevation>=8 && Math.abs(alt-atElevation)<28;
-      sprite.position.set(x+Math.sin(time/3200+phase)*6,alt*floorHeight,z);
+      const distance=Math.abs(alt-atElevation);
+      sprite.visible=workDeck && distance<30;
+      if (!sprite.visible) continue;
+      const fade=1-THREE.MathUtils.smoothstep(distance,10,30);
+      sprite.material.opacity=fade*(z>0?.63:.86);
+      sprite.position.set(x+Math.sin(wingTime/(z>0?4500:9000)+phase)*(z>0?9:4),alt*floorHeight,z);
     }
     let photo=clamp(1-atElevation/27,0,1);
     if (activeDetail) photo*=.86;
@@ -978,10 +1000,17 @@ export function createConstructionScene({canvas,frame,background,onLost}) {
       target.set(0,Math.max(2,height-5),0);
       cameraGoal.set(20,height+11,35/tight);
     }
+    if (workDeck && atElevation>0) {
+      const skyRoom=THREE.MathUtils.smoothstep(atElevation,31,105)*(1-THREE.MathUtils.smoothstep(atElevation,290,320));
+      const pullback=1+skyRoom*(aspect<1.10?.48:.16);
+      cameraGoal.x*=pullback;
+      cameraGoal.z*=pullback;
+      target.x+=skyRoom*(aspect<1.10?4.25:2.2);
+    }
     camera.position.copy(cameraGoal);
     camera.lookAt(target);
     camera.updateMatrixWorld();
-    updateSky(camera,atElevation,time,workDeck,towerLimit,wingTime);
+    updateSky(camera,atElevation,time,workDeck,wingTime,idleTime);
     renderer.render(scene,camera);
   }
 

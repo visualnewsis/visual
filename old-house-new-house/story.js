@@ -1,10 +1,11 @@
-import {createConstructionScene, floorHeight} from './construction-scene.js?v=20261212-height';
+import {createConstructionScene, floorHeight} from './construction-scene.js?v=20261212-badge-lines';
 
 const canvas=document.querySelector('#tower-canvas');
 const stage=canvas.parentElement;
 const poster=document.querySelector('#tower-poster');
 const background=document.querySelector('#ground-photo');
 const meter=document.querySelector('.tower-meter');
+const modelLabel=stage.querySelector('.model-label');
 const ichonMarker=document.querySelector('#ichon-marker');
 const floorLabel=document.querySelector('#floor-label');
 const floorUnit=document.querySelector('.floor-unit');
@@ -46,6 +47,7 @@ let frame=0;
 let descentFrame=0;
 let skyFrame=0;
 let descentStarted=0;
+let lastHeightChange=0;
 let stageInView=false;
 let descending=false;
 let descentFloor=null;
@@ -93,13 +95,20 @@ function hideInteraction() {
 
 const scene=createConstructionScene({canvas,frame:stage,background,onLost:hideInteraction});
 if (scene) {
+  let revealed=false;
+  let startWhenReady=false;
   function render() {
-    if (!available) return;
+    if (!available || !revealed) return;
     const level=descentFloor ?? elevation;
     ichonMarker.hidden=level<39 || level>52 || (descentFloor===null && !frame && !paused && floors!==39);
+    const modelText=level>=206 && runway.hasAttribute('data-active') ? '가상 모형 · 상상 연출' : '가상 모형';
+    if (modelLabel.textContent!==modelText) modelLabel.textContent=modelText;
+    const now=performance.now();
+    const animateAtRest=descending && !reducedMotion.matches;
     scene.render({floor:floors,elevation,siteTime,time:sceneTime,working:Boolean(frame||paused)&&elevation>0,
       descentFloor,detail,detailTime,
-      wingTime:descending&&!reducedMotion.matches ? endTime+performance.now()-descentStarted : sceneTime});
+      wingTime:animateAtRest ? endTime+now-descentStarted : sceneTime,
+      idleTime:animateAtRest ? now-lastHeightChange : 0});
   }
 
   const ruler=document.createElement('div');
@@ -249,6 +258,7 @@ if (scene) {
     clipRuler();
     if (descentFloor===level) return;
     descentFloor=level;
+    lastHeightChange=performance.now();
     wakeSky();
     count.value=String(displayed);
     slider.value=String(displayed);
@@ -381,12 +391,17 @@ if (scene) {
     render();
   }
 
-  canvas.hidden=false;
-  poster.hidden=true;
-  for (const element of [meter,controls,build,machineButton,foundationButton]) element.hidden=false;
-  setFloor(0);
-  render();
-  scene.materialsReady.then(render, () => {});
+  function revealScene() {
+    if (!available) return;
+    revealed=true;
+    canvas.hidden=false;
+    poster.hidden=true;
+    for (const element of [meter,controls,build,machineButton,foundationButton]) element.hidden=false;
+    setFloor(0);
+    render();
+    if (startWhenReady && location.hash===walk.hash) rise();
+  }
+  scene.materialsReady.then(revealScene, revealScene);
   new ResizeObserver(()=>{
     if (runway.hasAttribute('data-active')) {
       const offset=window.scrollY-runwayStart;
@@ -409,6 +424,10 @@ if (scene) {
   });
   walk.addEventListener('click',event=>{
     if (!available || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!revealed) {
+      startWhenReady=true;
+      return;
+    }
     event.preventDefault();
     if (location.hash!==walk.hash) history.pushState(null,'',walk.hash);
     if (!frame && !descending) rise();

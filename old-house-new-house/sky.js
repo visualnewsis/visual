@@ -42,7 +42,7 @@ function makeCloudBank(scene,map,tuftMap,y,depth,seed,mobile) {
   const geo=new THREE.PlaneGeometry(2800,2800,subdivisions,subdivisions);
   geo.rotateX(-Math.PI/2);
   const sheets=[];
-  const layers=mobile?3:4;
+  const layers=mobile?2:3;
   for (let i=0;i<layers;i++) {
     const slice=i/(layers-1);
     const mat=new THREE.ShaderMaterial({
@@ -72,13 +72,14 @@ function makeCloudBank(scene,map,tuftMap,y,depth,seed,mobile) {
           float billow=texture2D(weather,p*3.7+vec2(.36,.58)+slice*.050).r;
           float wisps=texture2D(weather,p*10.3+slice*.10).r;
           float field=.59*broad+.32*billow+.09*wisps;
-          float density=smoothstep(.28+.08*abs(slice*2.-1.),.64,field);
+          float density=smoothstep(.34+.06*abs(slice*2.-1.),.65,field);
           float edge=1.-smoothstep(850.,1370.,length(point.xz));
-          float alpha=density*edge*visibility*(.45+.25*slice);
+          float opening=mix(.44,1.,smoothstep(25.,295.,length(point.xz)));
+          float alpha=density*edge*visibility*opening*(.42+.24*slice);
           if(alpha<.008) discard;
           float light=smoothstep(.32,.71,field)*.46+.46*slice+
             .75*(billow-texture2D(weather,p*3.7+vec2(.36,.58)+slice*.05+vec2(-.02,.012)).r);
-          vec3 color=mix(vec3(.43,.55,.67),vec3(.94,.96,.97),clamp(light,0.,1.));
+          vec3 color=mix(vec3(.36,.48,.60),vec3(.94,.96,.97),clamp(light,0.,1.));
           gl_FragColor=vec4(color,alpha);
           #include <colorspace_fragment>
         }`
@@ -94,24 +95,24 @@ function makeCloudBank(scene,map,tuftMap,y,depth,seed,mobile) {
   mirrored.repeat.x=-1;
   mirrored.offset.x=1;
   const tufts=[];
-  for (let i=0;i<20;i++) {
+  for (let i=0;i<(mobile?10:15);i++) {
     const angle=i*2.39996+seed*13;
-    const far=i>=8;
-    const radius=far?178+(i%5)*29:45+(i%3)*12;
-    const span=far?143+(i%4)*36:30+(i%4)*11;
+    const far=i>=5;
+    const radius=far?198+(i%5)*32:53+(i%3)*16;
+    const span=far?143+(i%4)*36:32+(i%4)*12;
     const paint=new THREE.SpriteMaterial({map:i%3===0?mirrored:tuftMap,transparent:true,depthWrite:false,
       fog:true,toneMapped:false,color:i%4===0?0xe7eff3:0xffffff});
     paint.rotation=.03*Math.sin(angle);
     paint.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.84,.91),.32);
-        diffuseColor.a*=smoothstep(.08,.61,vMapUv.y);`);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.71,.81,.90),.22);
+        diffuseColor.a*=smoothstep(0.,.12,vMapUv.y)*(1.-smoothstep(.88,1.,vMapUv.y));`);
     };
     const puff=new THREE.Sprite(paint);
     const x=Math.cos(angle)*radius, z=Math.sin(angle)*radius;
     puff.position.set(x,y+depth*(.18+.18*Math.sin(angle*3)),z);
-    puff.scale.set(span,span*(.30+.10*Math.sin(angle)),1);
+    puff.scale.set(span,span*(.46+.07*Math.sin(angle)),1);
     puff.center.y=.36;
     scene.add(puff);
     tufts.push({puff,x,angle});
@@ -119,87 +120,77 @@ function makeCloudBank(scene,map,tuftMap,y,depth,seed,mobile) {
   return {y,depth,sheets,tufts};
 }
 
-function eagle() {
-  const map=new THREE.TextureLoader().load(new URL('./sky-eagle.webp',import.meta.url).href);
+function artPlane(loader, name, height, columns=1, rows=1) {
+  const map=loader.load(new URL(`./sky-${name}-v2.webp`,import.meta.url).href);
   map.colorSpace=THREE.SRGBColorSpace;
-  const paint=new THREE.MeshBasicMaterial({map,alphaTest:.15,side:THREE.DoubleSide,toneMapped:false});
-  return new THREE.Mesh(new THREE.PlaneGeometry(5.5,5.5*5/6),paint);
+  const paint=new THREE.MeshBasicMaterial({map,alphaTest:.10,side:THREE.DoubleSide,toneMapped:false,fog:false});
+  return new THREE.Mesh(new THREE.PlaneGeometry(1,height,columns,rows),paint);
 }
 
-function dragon() {
-  const map=new THREE.TextureLoader().load(new URL('./sky-dragon.webp',import.meta.url).href);
+function addJetTrail(jet) {
+  const canvas=document.createElement('canvas');
+  canvas.width=128;
+  canvas.height=32;
+  const brush=canvas.getContext('2d');
+  const fade=brush.createLinearGradient(0,0,128,0);
+  fade.addColorStop(0,'rgba(223,238,247,0)');
+  fade.addColorStop(.80,'rgba(223,238,247,.48)');
+  fade.addColorStop(1,'rgba(223,238,247,.12)');
+  brush.fillStyle=fade;
+  brush.filter='blur(2px)';
+  brush.fillRect(0,9,128,3);
+  brush.fillRect(14,19,114,3);
+  const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
-  const mat=new THREE.MeshBasicMaterial({map,alphaTest:.16,side:THREE.DoubleSide,toneMapped:false});
-  // A wave travels from the neck to the tail; whiskers stay attached to the head.
-  const wave={value:0};
-  mat.onBeforeCompile=shader=>{
-    shader.uniforms.wave=wave;
-    shader.vertexShader='uniform float wave;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      float tail=1.-uv.x;
-      transformed.y+=(sin(wave-tail*7.)*.40+sin(wave*.6-tail*9.)*.12)*tail;
-      transformed.z+=sin(wave-tail*6.5)*tail*.37;`);
-  };
-  const root=new THREE.Mesh(new THREE.PlaneGeometry(12,4,56,4),mat);
-  return {root,wave};
+  const plume=new THREE.Mesh(new THREE.PlaneGeometry(.86,.16),
+    new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}));
+  plume.position.set(-.71,-.055,-.012);
+  plume.rotation.z=.12;
+  jet.add(plume);
 }
 
-function spaceModels() {
-  const enamel=color=>new THREE.MeshStandardMaterial({color,roughness:.55,metalness:.24,side:THREE.DoubleSide});
-  const ivory=enamel(0xc4c8c6),silver=enamel(0x8697a6);
-  const foil=enamel(0xa28b61),glass=enamel(0x3e5667),cell=enamel(0x3b5971);
-  const satellite=new THREE.Group();
-  const shuttleMap=new THREE.TextureLoader().load(new URL('./sky-orbiter.webp',import.meta.url).href);
-  shuttleMap.colorSpace=THREE.SRGBColorSpace;
-  const craft=new THREE.Sprite(new THREE.SpriteMaterial({
-    map:shuttleMap,transparent:false,alphaTest:.25,depthWrite:true,toneMapped:false
-  }));
-  function part(parent,geometry,paint,x=0,y=0,z=0) {
-    const mesh=new THREE.Mesh(geometry,paint);
-    mesh.position.set(x,y,z);
-    parent.add(mesh);
-    return mesh;
-  }
-  function box(parent,paint,x,y,z,w,h,d) {
-    return part(parent,new THREE.BoxGeometry(w,h,d),paint,x,y,z);
-  }
-  box(satellite,foil,0,0,0,1.15,1.17,.96);
-  box(satellite,silver,0,.59,0,1.22,.055,.99);
-  box(satellite,silver,0,-.60,0,1.22,.055,.99);
-  box(satellite,silver,0,0,0,2.6,.065,.065);
-  for(const side of [-1,1]) for(let segment=0;segment<3;segment++) {
-    const x=side*(1.38+segment*.94);
-    box(satellite,silver,x,0,0,.91,1.39,.075);
-    box(satellite,cell,x,0,.05,.86,1.33,.03);
-    for(let row=-2;row<=2;row++) box(satellite,silver,x,row*.22,.072,.86,.014,.015);
-    box(satellite,silver,x,0,.075,.014,1.33,.014);
-  }
-  // Projecting camera barrel, thermal louvers and gold blanket straps.
-  const lens=part(satellite,new THREE.CylinderGeometry(.18,.23,.30,16),silver,-.22,-.20,.61);
-  lens.rotation.x=Math.PI/2;
-  const optic=part(satellite,new THREE.CylinderGeometry(.13,.13,.022,16),glass,-.22,-.20,.77);
-  optic.rotation.x=Math.PI/2;
-  for(const y of [.12,.20,.28,.36]) box(satellite,silver,.13,y,.495,.44,.028,.055);
-  for(const x of [-.44,.43]) box(satellite,silver,x,0,.493,.031,1.14,.02);
-  const dish=part(satellite,new THREE.LatheGeometry([[0,0],[.12,.02],[.31,.10],[.48,.27]].map(([x,y])=>new THREE.Vector2(x,y)),24),ivory,.20,.64,.12);
-  dish.rotation.x=.66;dish.rotation.z=-.28;
-  part(dish,new THREE.CylinderGeometry(.021,.021,.50,6),silver,0,.25,0);
-  part(dish,new THREE.SphereGeometry(.055,8,6),foil,0,.50,0);
-  return {craft,satellite};
-}
-
-export function createSky(scene,tuftMap,flocks,mobile,riseScale) {
+export function createSky(scene,cloudMaps,flocks,mobile,riseScale) {
   const map=weatherMap();
-  const banks=[makeCloudBank(scene,map,tuftMap,312*riseScale,54*riseScale,.14,mobile),
-    makeCloudBank(scene,map,tuftMap,714*riseScale,69*riseScale,.73,mobile)];
-  const raptor=eagle(),serpent=dragon();
-  const {craft,satellite}=spaceModels();
-  // Keep the entire crossing in the clear air nearest the reader. Scaling
-  // depth and size together preserves the angular size of each silhouette.
-  const foreground=new THREE.Group();
-  foreground.scale.setScalar(.36);
-  foreground.add(raptor,serpent.root,satellite,...flocks.map(flock=>flock.formation));
-  scene.add(foreground,craft);
+  const banks=[makeCloudBank(scene,map,cloudMaps[1],310*riseScale,64*riseScale,.14,mobile),
+    makeCloudBank(scene,map,cloudMaps[2],708*riseScale,70*riseScale,.73,mobile)];
+  const loader=new THREE.TextureLoader();
+  const raptor=artPlane(loader,'eagle',.6667,24,12);
+  const featherFlex={value:0};
+  raptor.material.onBeforeCompile=shader=>{
+    shader.uniforms.featherFlex=featherFlex;
+    shader.vertexShader='uniform float featherFlex;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float wingTip=smoothstep(.13,.48,abs(uv.x-.46));
+      transformed.y+=wingTip*featherFlex;
+      transformed.z+=wingTip*featherFlex*(uv.x-.5)*2.;`);
+  };
+
+  const serpent=artPlane(loader,'dragon',.3333,72,12);
+  const wave={value:0},notice={value:0};
+  serpent.material.onBeforeCompile=shader=>{
+    shader.uniforms.wave=wave;
+    shader.uniforms.notice=notice;
+    shader.vertexShader='uniform float wave, notice;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float tail=pow(1.-uv.x,1.15);
+      float head=smoothstep(.73,.95,uv.x);
+      transformed.y+=(sin(wave-tail*8.)*.031+sin(wave*.6-tail*12.)*.009)*tail+notice*head*.024;
+      transformed.z+=sin(wave-tail*6.5)*tail*.040+notice*head*.058;
+      transformed.x-=notice*head*.035;`);
+    shader.fragmentShader='uniform float notice;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 pearlDelta=(vMapUv-vec2(.911,.479))*vec2(3.,1.);
+      float pearl=exp(-470.*dot(pearlDelta,pearlDelta));
+      diffuseColor.rgb+=vec3(.22,.16,.07)*notice*pearl;`);
+  };
+
+  const jet=artPlane(loader,'jet',.625);
+  const shuttle=artPlane(loader,'shuttle',.83);
+  const satellite=artPlane(loader,'satellite',.58);
+  addJetTrail(jet);
+  const flightDeck=new THREE.Group();
+  flightDeck.add(raptor,serpent,jet,shuttle,satellite,...flocks.map(flock=>flock.formation));
+  scene.add(flightDeck);
   const clearFog=new THREE.Color(0xc6d5de),mist=new THREE.Color(0xdce7ed);
   const blue=new THREE.Color(0x719bb7),upperBlue=new THREE.Color(0x345d86),horizon=new THREE.Color(0xa8c8de);
   const atmosphere=new THREE.ShaderMaterial({
@@ -229,27 +220,31 @@ export function createSky(scene,tuftMap,flocks,mobile,riseScale) {
   sky.renderOrder=-100;
   scene.add(sky);
 
-  // Block a flight across the view in elevation space. It stays on its same
-  // flight path when the reader stops, reverses or scrubs on a narrow screen.
-  function fly(root,camera,t,depth,from,to,y,enabled) {
-    root.visible=enabled && t>=0 && t<=1;
-    if (!root.visible) return;
-    const halfH=depth*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5));
-    root.position.set(mix(from,to,t)*halfH*camera.aspect,y*halfH,-depth);
-    root.quaternion.identity();
-  }
-
-  return function update(camera,level,time,riding,topFloor,wingTime=time) {
-    foreground.position.copy(camera.position);
-    foreground.quaternion.copy(camera.quaternion);
-    // Project each encounter from a fixed scenic altitude. A rising camera
-    // sees the flight drop, and reversing the lift reverses only that parallax.
+  return function update(camera,level,time,riding,wingTime,idleTime) {
+    flightDeck.position.copy(camera.position);
+    flightDeck.quaternion.copy(camera.quaternion);
     const focalSlope=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5));
-    const skyHeight=(altitude,distance)=>(altitude-camera.position.y/riseScale)/(distance*focalSlope);
+    const towerDepth=Math.hypot(camera.position.x,camera.position.z);
+
+    // Flight positions are rebuilt from the floor. Depth is in camera units,
+    // so the tower and clouds can occlude the art even while scrolling back.
+    function inBand(object,start,end) {
+      object.visible=riding && level>=start && level<=end;
+      return (level-start)/(end-start);
+    }
+
+    function place(object,depth,x,y,width) {
+      const halfHeight=depth*focalSlope;
+      const halfWidth=halfHeight*camera.aspect;
+      object.position.set(x*halfWidth,y*halfHeight,-depth);
+      object.scale.setScalar(2*halfWidth*width);
+      object.quaternion.identity();
+    }
+
     let immersion=0;
     for (const bank of banks) {
       const dy=camera.position.y-bank.y;
-      const fade=riding?smooth(dy/riseScale,-145,-76)*smooth(level,35,65):0;
+      const fade=riding?smooth(dy/riseScale,-136,-66)*smooth(level,66,94):0;
       for (const sheet of bank.sheets) {
         sheet.visible=fade>.001;
         if (!sheet.visible) continue;
@@ -260,69 +255,77 @@ export function createSky(scene,tuftMap,flocks,mobile,riseScale) {
       for (const {puff,x,angle} of bank.tufts) {
         puff.visible=fade>.001;
         if (!puff.visible) continue;
-        puff.position.x=x+5*Math.sin(time*.00012+angle);
+        puff.position.x=x+11*Math.sin(time*.00010+angle);
         puff.renderOrder=4.002-Math.abs(camera.position.y-puff.position.y)*.0005;
         puff.material.opacity=fade*.77;
       }
       immersion=Math.max(immersion,fade*(1-smooth(Math.abs(dy),bank.depth*.24,bank.depth*.64)));
     }
     scene.fog.color.copy(clearFog).lerp(mist,immersion);
-    scene.fog.density=mix(.0014,.064,immersion);
-    const upper=riding?smooth(level,40,238):0;
+    scene.fog.density=mix(.0014,.0185,immersion);
+    const upper=riding?smooth(level,32,185):0;
     const summit=riding?smooth(level,205,320):0;
-    atmosphere.uniforms.topColor.value.copy(blue).lerp(upperBlue,summit).lerp(mist,immersion);
-    atmosphere.uniforms.horizonColor.value.copy(horizon).lerp(mist,immersion);
+    atmosphere.uniforms.topColor.value.copy(blue).lerp(upperBlue,summit).lerp(mist,immersion*.43);
+    atmosphere.uniforms.horizonColor.value.copy(horizon).lerp(mist,immersion*.64);
     atmosphere.uniforms.opacity.value=mix(upper,1,immersion);
     sky.visible=atmosphere.uniforms.opacity.value>.001;
 
-    // Invert the tower's smoothstep ascent so each crossing keeps a steady
-    // screen speed and retraces the same route on the reader's descent.
-    const heightRatio=THREE.MathUtils.clamp(level/topFloor,0,1);
-    const journey=.5-Math.sin(Math.asin(1-2*heightRatio)/3);
     for (const {formation,birds,index} of flocks) {
-      const pass=(journey-(index ? .15 : .008))/.30;
-      fly(formation,camera,pass,34,-1.36,1.68,skyHeight(index?272:113,index?540:350)+.035*Math.sin(pass*Math.PI),riding);
+      const pass=inBand(formation,index?29:22,index?65:56);
       if (!formation.visible) continue;
-      formation.scale.setScalar(Math.min(1.04,camera.aspect*.88));
-      formation.rotateY(-.32);
+      const depth=towerDepth+(index?28:12);
+      place(formation,depth,mix(1.23,-1.35,pass),mix(-.38,.48,pass),index?.018:.022);
+      formation.rotateY(-.37);
       birds.forEach(([left,right],i)=>{
-        const beat=wingTime*.0031+i*.67;
-        const flap=.13+.31*Math.sin(beat)*(.5+.5*Math.cos(beat*.32));
+        const beat=wingTime*.0033+i*1.47+index*.45;
+        const flap=.18+.43*Math.sin(beat)*(.58+.42*Math.cos(beat*.24));
         left.rotation.z=-flap;
         right.rotation.z=flap;
       });
     }
-    const flight=(journey-.24)/.39;
-    fly(raptor,camera,flight,28,1.19,-1.19,skyHeight(456,930)+.035*Math.sin(flight*Math.PI),riding);
+
+    const bank=inBand(raptor,106,158);
     if (raptor.visible) {
-      raptor.rotateZ(.08+.12*Math.sin(flight*Math.PI*2));
-      raptor.scale.setScalar(Math.min(1.18,camera.aspect));
+      const turn=smooth(bank,.27,.58);
+      const x=bank<.41 ? mix(-1.10,.87,smooth(bank,0,.41)) : mix(.87,-1.34,smooth(bank,.41,1));
+      const depth=mix(towerDepth+29,towerDepth*.47,turn);
+      place(raptor,depth,x,.16+.18*Math.sin(bank*Math.PI),mix(.10,mobile?.35:.265,turn));
+      raptor.rotateZ(mix(-.12,.19,turn)-.22*Math.sin(bank*2*Math.PI));
+      raptor.rotateY(.13*Math.cos(bank*Math.PI));
+      featherFlex.value=.023*Math.sin(wingTime*.004)+.10*Math.sin(smooth(bank,.44,.67)*2*Math.PI);
     }
-    const pass=(journey-.48)/.385;
-    fly(serpent.root,camera,pass,36,-1.34,1.34,skyHeight(758,920)+.045*Math.sin(pass*Math.PI),riding);
-    if (serpent.root.visible) {
-      serpent.root.rotateZ(.07*Math.cos(pass*Math.PI));
-      serpent.root.scale.setScalar(Math.min(1.5,camera.aspect*.85));
-      serpent.wave.value=wingTime*.00145;
+
+    const crossing=inBand(jet,159,205);
+    if (jet.visible) {
+      const depth=mix(towerDepth+22,towerDepth*.65,smooth(crossing,.10,.49));
+      place(jet,depth,mix(-1.22,1.35,crossing),mix(-.29,.40,crossing),mobile?.26:.19);
+      jet.rotateZ(.03+.07*Math.sin(crossing*Math.PI));
     }
-    const orbit=(journey-.67)/.33;
-    // Place the orbiter beyond the far facade even when the portrait camera
-    // pulls back. The depth buffer clips its silhouette at the building edge.
-    const orbitDepth=Math.hypot(camera.position.x,camera.position.z)*1.65+48;
-    fly(craft,camera,orbit,orbitDepth,-1.32,1.32,skyHeight(959,760)+.035*orbit,riding);
-    if (craft.visible) {
-      camera.localToWorld(craft.position);
-      const span=orbitDepth*Math.min(.21,camera.aspect*.16);
-      craft.scale.set(span,span*.50,1);
-      craft.material.rotation=.085+.025*Math.sin(orbit*Math.PI);
+
+    const passage=inBand(serpent,206,265);
+    if (serpent.visible) {
+      const emerge=smooth(passage,.19,.53);
+      const depth=mix(towerDepth+35,towerDepth*.40,emerge);
+      const y=mix(-.34,.29,passage)+.14*Math.sin(passage*Math.PI);
+      const path=mix(-1.27,1.30,smooth(passage,0,1))-.15*Math.sin(passage*Math.PI);
+      place(serpent,depth,path,y,mix(.37,mobile?.72:.62,emerge));
+      const watching=smooth(level,233,237)*(1-smooth(level,247,251));
+      notice.value=watching*smooth(idleTime,700,1350)*(1-smooth(idleTime,2850,3700));
+      wave.value=wingTime*.00175;
+      serpent.rotateZ(.10+.06*Math.sin(passage*2*Math.PI));
+      serpent.rotateY(-.19*(1-emerge));
     }
-    const arrival=(journey-.81)/.19;
-    fly(satellite,camera,arrival,37,1.48,.45,skyHeight(1026,450)-.08*arrival,riding);
+
+    const climb=inBand(shuttle,266,302);
+    if (shuttle.visible) {
+      place(shuttle,towerDepth+30,mix(-1.26,1.28,climb),mix(-.46,.55,climb),mobile?.28:.192);
+      shuttle.rotateZ(-.10+.05*Math.sin(climb*Math.PI));
+    }
+
+    const arrival=inBand(satellite,303,320);
     if (satellite.visible) {
-      satellite.rotateZ(-.32-.14*arrival);
-      satellite.rotateY(.46-.23*arrival);
-      satellite.rotateX(.16);
-      satellite.scale.setScalar(Math.min(1.7,camera.aspect*1.29));
+      place(satellite,towerDepth+18,mix(1.27,.70,arrival),mix(.52,.38,arrival),mobile?.24:.176);
+      satellite.rotateZ(.06*Math.sin(arrival*Math.PI));
     }
   };
 }
