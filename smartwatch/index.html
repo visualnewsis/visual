@@ -48,7 +48,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/smartwatch.css?v=20261105-copy-ux4">
+  <link rel="stylesheet" href="css/smartwatch.css?v=20261212-path">
   <link rel="stylesheet" href="../assets/visual-header.css?v=20261202-new-content1">
   <link rel="stylesheet" href="../assets/20261019-paged/editshop-carousel.css">
   <script defer src="../assets/visual-header.js?v=20261202-new-content1" data-section="편집#" data-section-href="https://visual.newsis.com/editshop/" data-current="editshop"></script>
@@ -135,13 +135,22 @@
         <p class="eyebrow">02 · 워치의 기능과 사용 조건</p>
         <h2 id="explode-title" class="sec-title">신고 버튼부터 통화 연결까지</h2>
       </div>
+      <figure class="report-path wrap">
+        <figcaption>신고가 이뤄지는 조건</figcaption>
+        <div class="report-path-grid">
+          <div class="path-phase"><strong>작동 가능한 상태</strong><a href="#watch-battery">전원 · 송파 사건</a><a href="#watch-strap">착용 · 제주 사건</a></div>
+          <div class="path-phase"><strong>SOS 입력</strong><a href="#watch-button">사용자가 버튼을 누름</a></div>
+          <div class="path-phase"><strong>신고 접수</strong><span>112 긴급 신고</span><a href="#watch-module">위치 정보 전송</a></div>
+          <div class="path-phase"><strong>통화 연결 시</strong><a href="#watch-signal">현장 소리 확인</a></div>
+        </div>
+      </figure>
       <div class="explode-grid">
         <figure class="explode-fig" aria-hidden="true">
           <div class="fig-note">기능 개념도 · 실제 내부 구조와 다릅니다</div>
           <svg id="watch-svg" viewBox="0 0 520 820" role="presentation"></svg>
         </figure>
         <div class="explode-cards">
-          <article class="xcard" data-layer="button">
+          <article id="watch-button" class="xcard" data-layer="button">
             <span class="xnum">1</span>
             <h3>SOS 버튼</h3>
             <dl class="component-notes">
@@ -149,7 +158,7 @@
               <div><dt>조건·사례</dt><dd>긴급 신고는 사용자가 직접 버튼을 눌러야 접수된다. 버튼을 누르기 어려운 상황에서는 신고 기능을 이용할 수 없다.</dd></div>
             </dl>
           </article>
-          <article class="xcard" data-layer="module">
+          <article id="watch-module" class="xcard" data-layer="module">
             <span class="xnum">2</span>
             <h3>위치 측정</h3>
             <dl class="component-notes">
@@ -157,7 +166,7 @@
               <div><dt>조건·사례</dt><dd>2021년 김병찬 사건에서는 경찰이 처음에 피해자의 집에서 수백m 떨어진 곳으로 출동했다. 당시 경찰은 기지국 중심 위치 확인 방식의 오차를 설명했다.</dd></div>
             </dl>
           </article>
-          <article class="xcard" data-layer="battery">
+          <article id="watch-battery" class="xcard" data-layer="battery">
             <span class="xnum">3</span>
             <h3>배터리와 충전</h3>
             <dl class="component-notes">
@@ -165,7 +174,7 @@
               <div><dt>조건·사례</dt><dd>경찰청 설명에 따르면 송파 피해자의 워치는 범행 당시 방전돼 신고에 쓰이지 못했다. 방전에 이른 구체적인 경위는 확인이 필요하다.</dd></div>
             </dl>
           </article>
-          <article class="xcard" data-layer="strap">
+          <article id="watch-strap" class="xcard" data-layer="strap">
             <span class="xnum">4</span>
             <h3>손목 고정 부위</h3>
             <dl class="component-notes">
@@ -173,7 +182,7 @@
               <div><dt>조건·사례</dt><dd>제주서부경찰서에 따르면 피의자는 피해자의 워치를 손으로 뜯어냈다. 이 때문에 피해자가 제때 기기를 작동시키지 못한 것으로 추정됐다.</dd></div>
             </dl>
           </article>
-          <article class="xcard" data-layer="signal">
+          <article id="watch-signal" class="xcard" data-layer="signal">
             <span class="xnum">5</span>
             <h3>통화 연결</h3>
             <dl class="component-notes">

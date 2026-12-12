@@ -17,10 +17,12 @@ export function createOfficeProps({scene,mat,canvasTexture,art={}}){
     const texture=canvasTexture((c,cw,ch)=>{c.fillStyle=bg;c.fillRect(0,0,cw,ch);c.fillStyle=color;c.font=`500 ${size}px Arial, sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(text,cw/2,ch/2);},512,160);
     return mesh(parent,new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:texture,roughness:.7,emissive:color,emissiveIntensity:.06}),x,y,z);
   }
+  let nextScreen=0;
   function computer(x,z,dx){
     const g=new T.Group();g.position.set(x+dx,1.235,z-.1);scene.add(g);
     rounded(g,0,0,0,1.045,.615,.052,plastic,.014);
-    const displayMat=new T.MeshStandardMaterial({map:art.screen,color:'#ffffff',emissive:'#ffffff',emissiveMap:art.screen,emissiveIntensity:.40,roughness:.25});
+    const screen=art.screens?.[nextScreen++ % art.screens.length] ?? art.screen;
+    const displayMat=new T.MeshStandardMaterial({map:screen,color:'#ffffff',emissive:'#ffffff',emissiveMap:screen,emissiveIntensity:.40,roughness:.25});
     if(!art.screen)displayMat.color.set('#3e676d');
     mesh(g,new T.PlaneGeometry(.983,.555),displayMat,0,.008,.029);
     rounded(g,0,-.29,.029,.98,.021,.005,dark,.001);label(g,'NEWSROOM',0,-.29,.033,.13,.012,'#8b9698','#202628',39);

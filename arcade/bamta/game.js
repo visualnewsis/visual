@@ -1,9 +1,9 @@
 import * as T from './vendor/three.module.min.js';
-import {buildScene} from './scene.js?v=20261025-mesh1';
+import {buildScene} from './scene.js?v=20261212-desk';
 import {Mission,ROOMS,SPAWN,SEAT,CALL,onFloor} from './mission.js';
 import {OfficeAudio} from './sound.js?v=20261024';
 import {Dispatch,drawRoute} from './dispatch.js?v=20261024';
-import {art} from './art.js?v=20261025-mesh1';
+import {art} from './art.js?v=20261212-desk';
 import {nextCoworkerLine} from './dialogue.js?v=20261025-mesh1';
 const $=s=>document.querySelector(s),canvas=$('#game');
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
@@ -27,7 +27,7 @@ function resize(){renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');toastUntil=elapsed+3;}
 function tone(freq=500,duration=.2){soundscape.tone(freq,duration);}
 function drama(k,t,b){$('#drama-kicker').textContent=k;$('#drama-title').textContent=t;$('#drama-body').textContent=b;$('#drama').classList.toggle('show',!!t);}
-function reset(){mission.reset();dispatch.reset();headBob=0;lastStep=0;talkTarget=null;talkUntil=0;colleagues.forEach(n=>n.talkIndex=0);Object.assign(player,SPAWN,{pitch:0});keys.clear();stick.x=stick.y=0;womanStep=0;world.woman.group.position.set(10.4,0,-4);world.boss.group.visible=false;world.boss.group.rotation.x=0;world.boss.group.position.set(22.5,0,-26.7);$('#ending').hidden=true;$('#choice').hidden=true;pellet.visible=false;$('#cover').hidden=true;$('#hud').hidden=false;running=true;pause(false);drama('','','');toast('19:48. 신문 챙겼다. 오른쪽 통로로 자리를 빠져나가자.');}
+function reset(){mission.reset();dispatch.reset();headBob=0;lastStep=0;talkTarget=null;talkUntil=0;colleagues.forEach(n=>n.talkIndex=0);Object.assign(player,SPAWN,{pitch:matchMedia('(max-width:650px) and (orientation:portrait)').matches?-.09:0});keys.clear();stick.x=stick.y=0;womanStep=0;world.woman.group.position.set(10.4,0,-4);world.boss.group.visible=false;world.boss.group.rotation.x=0;world.boss.group.position.set(22.5,0,-26.7);$('#ending').hidden=true;$('#choice').hidden=true;pellet.visible=false;$('#cover').hidden=true;$('#hud').hidden=false;running=true;pause(false);drama('','','');toast('19:48. 신문 챙겼다. 오른쪽 통로로 자리를 빠져나가자.');}
 function pause(value){if(value&&!$('#choice').hidden)return;paused=value;keys.clear();stick.x=stick.y=0;soundscape.setActive(!value);$('#pause-panel').hidden=!value;if(value){document.exitPointerLock?.();$('#journal-line').textContent=`발견한 이야기 ${dispatch.memo.size} / 3 · 책상, 복사기, 화이트보드를 살펴보세요.`;$('#resume').focus();}else canvas.focus();}
 $('#start').disabled=false;$('#start').textContent='퇴근하러 가기 ↗';$('#start').onclick=reset;$('#restart').onclick=reset;$('#again').onclick=reset;$('#pause').onclick=()=>pause(true);$('#resume').onclick=()=>pause(false);$('#pause').setAttribute('aria-label','일시정지');
 new ResizeObserver(resize).observe(canvas);

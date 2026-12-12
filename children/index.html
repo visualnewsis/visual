@@ -362,6 +362,17 @@
 .ves-brand h2,.ves-brand-logo{font-family:'Editshop Banner','Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',Arial,sans-serif!important}
 
 </style>
+<style>
+@media(max-width:600px){
+  .data-hold{height:auto}
+  .data-hold-inner{position:relative}
+  .school-drop .drop-line{stroke-dashoffset:0!important}
+  .school-drop .drop-year,.school-drop .drop-note,.school-drop .drop-source{font-size:20px;fill:#555}
+  .school-drop .drop-value{font-size:29px}
+  .school-drop .drop-change{font-size:25px}
+  .school-drop #schoolDropValue,.school-drop #schoolDropEnd,.school-drop #schoolDropChange{opacity:1;transform:none}
+}
+</style>
 </head>
 <body>
   <audio id="childrenPlaying" src="audio/children-playing.mp3" preload="metadata"></audio>
@@ -370,10 +381,10 @@
   <main>
     <section class="hero" id="top"><img class="hero-gif" src="images/opening.gif" alt="아이들이 원을 이루어 카메라를 내려다보는 일러스트"><div class="hero-copy"><div class="series"><span class="series-ring" aria-hidden="true">@</span><strong>나이테</strong><small>아이와 나, 그리고 대한민국의 나이테</small></div><h1><span>아이가 자라는 동안</span><span>주변은 얼마나 사라질까요</span></h1><p class="sub">오늘도 아이들은 태어납니다. 이 아이는 어떻게 자랄까요.</p><div class="byline">기획·취재·편집 = 안재현 기자</div></div><button class="sound" type="button" aria-pressed="false"><i></i><span>아이들 웃음 켜기</span></button><div class="audio-credit">음원 출처 = The Sounds · <a href="https://the-sounds.tistory.com" target="_blank" rel="noopener noreferrer">the-sounds.tistory.com</a> / <a href="https://thesoundsforfree.blogspot.com" target="_blank" rel="noopener noreferrer">thesoundsforfree.blogspot.com</a><br>개인·상업적 사용 무료 · 재배포·수정 금지</div></section>
     <section class="lead"><div class="lead-inner"><p>아이들이 다시,<br><em>조금 더 태어나기 시작했습니다.</em><br><br>하지만 그 아이들이 자랄 교실<br>보호 받을 병원, 같이 놀 친구들은<br>똑같이 늘고 있을까요?</p></div></section>
-    <section class="zoom-story"><div class="zoom-sticky"><div class="world"><img src="images/children-running.jpg" alt="태극기를 들고 뛰는 어린이들"></div><div class="child-focus" aria-hidden="true"></div><div class="rings" aria-hidden="true"><i class="ring"></i><i class="ring"></i><i class="ring"></i></div><div class="facility f1"><small>01</small>어린이집</div><div class="facility f2"><small>02</small>소아과</div><div class="facility f3"><small>03</small>놀이터</div><div class="facility f4"><small>04</small>학교</div><div class="zoom-copy"><h2>아이 하나<br>그리고 주변</h2><p>스크롤을 내릴수록 시야가 넓어집니다. 아이를 둘러싼 네 개의 생활권도 함께 보입니다.</p></div></div></section>
+    <section class="zoom-story"><div class="zoom-sticky"><div class="world"><img src="images/neighborhood.webp" alt="가상의 동네에 아이와 보호자, 놀이터와 학교가 보이는 삽화"></div><div class="child-focus" aria-hidden="true"></div><div class="rings" aria-hidden="true"><i class="ring"></i><i class="ring"></i><i class="ring"></i></div><div class="facility f1"><small>01</small>어린이집</div><div class="facility f2"><small>02</small>소아과</div><div class="facility f3"><small>03</small>놀이터</div><div class="facility f4"><small>04</small>학교</div><div class="zoom-copy"><h2>아이 하나<br>그리고 주변</h2><p>스크롤을 내릴수록 시야가 넓어집니다. 가상 동네 삽화에서 아이를 둘러싼 네 개의 생활권을 살펴봅니다.</p></div></div></section>
     <section class="data data-hold"><div class="data-hold-inner"><div class="section-head"><div><h2><em>태어남</em>은 늘었지만<br><em>자라남</em>은 줄었습니다</h2></div><p>국가데이터처에 따르면 2026년 5월 출생아 수는 1년 전보다 13.6% 늘었습니다. 출생아 증가는 23개월째 이어졌습니다.</p></div><div class="data-grid"><div class="data-copy"><div class="big-number" data-count="13.6">0.0<span>%</span></div><h3>23개월째 이어진 출생아 증가</h3><p>다만 출생아 증가가 아이의 생활권 회복을 곧바로 뜻하지는 않습니다. 아이가 자랄 여섯 해 동안 학교와 병원, 돌봄 공간은 다른 방향으로 움직일 수 있습니다.</p></div><div class="data-copy"><div class="school-drop">
-  <svg viewBox="0 0 560 230" role="img" aria-label="2025년부터 2031년까지 초등학생 수 감소 전망">
-    <text x="30" y="10" class="drop-note">초등학생 수 전망 · 단위 만명</text>
+  <svg viewBox="-18 0 604 265" role="img" aria-label="2025년부터 2031년까지 초등학생 수 감소 전망">
+    <text x="30" y="19" class="drop-note">초등학생 수 전망 · 단위 만명</text>
 
 <path id="schoolDropLine" class="drop-line"
   d="M30 65 C145 78, 255 115, 350 145 S470 185, 525 195"
@@ -383,7 +394,7 @@
     <circle id="schoolDropEnd" class="drop-end" cx="525" cy="195" r="9"/>
 
     <text x="30" y="52" class="drop-value" text-anchor="middle">234.5</text>
-    <text id="schoolDropValue" x="525" y="178" class="drop-value end" text-anchor="middle">152.8</text>
+    <text id="schoolDropValue" x="519" y="170" class="drop-value end" text-anchor="middle">152.8</text>
 
 <text x="30" y="215" class="drop-year" text-anchor="middle">2025</text>
 <text x="525" y="225" class="drop-year" text-anchor="middle">2031</text>
