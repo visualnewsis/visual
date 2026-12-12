@@ -13,6 +13,7 @@ window.NewsmapWorld=root=>{
   const stamp=s=>date.format(new Date(s));
   const mobile=()=>matchMedia('(max-width:700px)').matches;
   function drawer(value){
+    if(value==='open')renderer?.pauseIntro();
     const focused=document.activeElement;
     const side=root.querySelector('.world-sidebar');side.dataset.drawer=value;side.style.removeProperty('transform');side.dataset.dragging='false';
     root.dataset.mapLarge=String(value==='map');
@@ -136,7 +137,10 @@ window.NewsmapWorld=root=>{
     $('world-country').value=state.country;
     syncList(shown,preserve,listView);
     const groups=R.groups(shown).map(g=>({...g,name:name(g.country),center:countries[g.country]?.center,pulse:state.motion&&!motion.matches&&!dataFailed})).filter(g=>g.center);
-    renderer?.update(groups,state.country,state.flat,{ready:!!data,failed:dataFailed,scope:JSON.stringify([state.country,state.period,state.q,state.flat])});
+    const intro=state.motion&&!state.q&&!state.country&&!state.flat&&root.querySelector('.world-sidebar').dataset.drawer!=='open';
+    renderer?.update(groups,state.country,state.flat,{
+      ready:!!data,failed:dataFailed,intro,scope:JSON.stringify([state.country,state.period,state.q,state.flat])
+    });
     if(update)url(replace);
   }
   function select(id,fromMap=false){
@@ -153,10 +157,12 @@ window.NewsmapWorld=root=>{
       if(!window.d3?.geoOrthographic){if(!window.d3?.range)await loadScript('vendor/d3-array.min.js');await loadScript('vendor/d3-geo.min.js');}
       if(!window.NEWSMAP_WORLD_GEOGRAPHY)await loadScript('data/world-geography.js?v=20261114-4');
       geometry=window.NEWSMAP_WORLD_GEOGRAPHY;countries=geometry.countries;
-      if(!window.NewsmapGlobe)await loadScript('world-globe.js?v=20261114-4');
+      if(!window.NewsmapGlobe)await loadScript('world-globe.js?v=20261212-earth');
       renderer=window.NewsmapGlobe(root,geometry,id=>select(id,true));renderer.setActive(active&&!document.hidden);
       $('world-map-notice').hidden=true;$('world-retry').hidden=true;root.querySelector('.world-controls').hidden=false;root.querySelector('.world-map-legend').hidden=false;
       render(false);if(state.country&&countries[state.country])renderer.focus(countries[state.country].center);
+      // Enhancement failures never delay country selection or the article list.
+      loadScript('world-surface.js?v=20261212-earth').then(()=>renderer.addSurface()).catch(()=>{});
     }catch{
       root.querySelector('.world-controls').hidden=true;root.querySelector('.world-map-legend').hidden=true;
       $('world-map-notice').hidden=false;$('world-map-notice').textContent='지도를 불러오지 못했습니다. 뉴스 목록은 계속 이용할 수 있습니다.';$('world-retry').hidden=false;
@@ -178,6 +184,9 @@ window.NewsmapWorld=root=>{
     }catch{dataFailed=true;}
     finally{refreshing=false;$('world-refresh').disabled=false;render(false);if(!renderer)loadMap();}
   }
+  root.querySelector('.world-panel').addEventListener('focusin',()=>renderer?.pauseIntro());
+  root.querySelector('.world-panel').addEventListener('wheel',()=>renderer?.pauseIntro(),{passive:true});
+  $('world-key').addEventListener('click',()=>{renderer?.pauseIntro();$('world-key-info').showModal();});
   $('world-country').addEventListener('change',()=>select($('world-country').value));
   $('world-period').addEventListener('change',()=>{state.period=$('world-period').value;limit=30;render();});
   let searchTimer;$('world-search').addEventListener('input',()=>{clearTimeout(searchTimer);state.q=$('world-search').value;searchTimer=setTimeout(()=>{limit=30;render(true,true);},180);});
@@ -194,8 +203,8 @@ window.NewsmapWorld=root=>{
   $('world-spin').addEventListener('click',()=>renderer?.spin());$('world-home').addEventListener('click',()=>{renderer?.home();});
   $('world-find').addEventListener('click',()=>{if(mobile())drawer('open');$('world-search').focus({preventScroll:true});});
   $('world-zoom-in').addEventListener('click',()=>renderer?.zoom(1.2));$('world-zoom-out').addEventListener('click',()=>renderer?.zoom(1/1.2));
-  $('world-motion').addEventListener('click',()=>{state.motion=!state.motion;if(!state.motion)renderer?.cancelGuide();storage.set('newsmap:motion',state.motion?'on':'off');render(false);window.dispatchEvent(new CustomEvent('newsmap:motion',{detail:state.motion}));});
-  window.addEventListener('newsmap:motion',event=>{if(state.motion===(event.detail===true))return;state.motion=event.detail===true;if(!state.motion)renderer?.cancelGuide();render(false);});motion.addEventListener('change',()=>{renderer?.cancelGuide();renderer?.stop();render(false);});
+  $('world-motion').addEventListener('click',()=>{state.motion=!state.motion;if(!state.motion){renderer?.cancelGuide();renderer?.pauseIntro();}storage.set('newsmap:motion',state.motion?'on':'off');render(false);window.dispatchEvent(new CustomEvent('newsmap:motion',{detail:state.motion}));});
+  window.addEventListener('newsmap:motion',event=>{if(state.motion===(event.detail===true))return;state.motion=event.detail===true;if(!state.motion){renderer?.cancelGuide();renderer?.pauseIntro();}render(false);});motion.addEventListener('change',()=>{renderer?.cancelGuide();renderer?.stop();render(false);});
   $('world-expand').addEventListener('click',()=>drawer(root.dataset.mapLarge==='true'?'peek':'map'));
   $('world-drawer-toggle').addEventListener('click',()=>{if(Date.now()>suppressClick)drawer(root.querySelector('.world-sidebar').dataset.drawer==='open'?'peek':'open');});
   $('world-drawer-toggle').addEventListener('keydown',e=>{if(e.key==='ArrowUp'){e.preventDefault();drawer('open');}if(e.key==='ArrowDown'||e.key==='Escape'){e.preventDefault();drawer('peek');}});

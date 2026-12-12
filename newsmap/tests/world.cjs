@@ -95,6 +95,20 @@ console.log('PASS: reporting period, country counts and latest-publication ranki
   frames.clear();clock=0;renderer=sandbox.NewsmapGlobe(root,{features:[]},()=>{});renderer.update([{...group('selected'),center:[-100,30]}],'CN',false);assert.equal(drawAt(0),0,'A selected country prevents automatic camera correction.');assert.equal(drawAt(500),0);
   reservedBoxes=[{left:0,top:100,width:1000,height:150}];begin([{...group('covered'),center:[115,65]}],false);assert(drawAt(500)>0,'UI-covered front data must use one initial correction.');reservedBoxes=[];
   begin([{...group('flat'),center:[115,18]}],false);assert(drawAt(500)>0);renderer.update([group('flat')],'',true);assert.equal(drawAt(600),0,'Mode switch cancels the current introduction.');
+  // First entry motion and user-requested continuous motion are distinct.
+  const asia={...group('intro'),center:[115,18]};
+  const spinning=()=>spin.attrs['aria-pressed']==='true';
+  begin([asia],false,{intro:true});
+  assert.ok(spinning());drawAt(11999);assert.ok(spinning());drawAt(12000);
+  assert.ok(!spinning());assert.equal(frames.size,0);
+  renderer.update([asia],'',false,{intro:true});drawAt(14000);assert.ok(!spinning());
+  renderer.spin();renderer.pauseIntro();drawAt(14500);assert.ok(spinning(),'Explicit spin survives panel reading');
+  renderer.setActive(false);renderer.setActive(true);drawAt(16000);assert.ok(!spinning());
+  begin([asia],false,{intro:true});renderer.pauseIntro();drawAt(200);assert.ok(!spinning());
+  begin([asia],false,{intro:true});renderer.zoom(1.1);drawAt(200);assert.ok(!spinning());
+  begin([asia],true,{intro:true});assert.ok(!spinning());
+  reduced=true;begin([asia],false,{intro:true});assert.ok(!spinning());
+  console.log('PASS: finite first spin, explicit spin, reading, zoom, background, flat and reduced motion.');
   reduced=false;mobile=true;compact=true;bounds={left:0,top:0,width:320,height:428};
   for(const [height,drawerPeek] of [[428,150],[428,52],[314,52]]){
     bounds.height=height;peek=drawerPeek;begin([{...group('compact',false),center:[115,18]}],false);drawAt(60000);

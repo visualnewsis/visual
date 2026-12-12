@@ -1,4 +1,4 @@
-/* Actual spherical orthographic projection, rendered without WebGL textures.
+/* D3 owns the map projection and all hit testing, with optional shaded relief.
  * D3 clips countries at the horizon; the same data supports a flat world map.
  */
 window.NewsmapGlobe=(root,geography,onSelect)=>{
@@ -6,14 +6,16 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
   const d3=window.d3,canvas=root.querySelector('#world-canvas'),ctx=canvas.getContext('2d');
   if(!ctx)throw new Error('Canvas unavailable');
   const wrap=root.querySelector('#world-canvas-wrap'),pins=root.querySelector('#world-pins');
-  const spinButton=root.querySelector('#world-spin'),notice=root.querySelector('#world-map-notice');
+  const spinButton=root.querySelector('#world-spin'),chooser=root.querySelector('#world-nearby');
   const media=matchMedia('(prefers-reduced-motion:reduce)');
   let w=0,h=0,ratio=1,projection,groups=[],selected='',flat=false,scale=1,rotation=[-115,-18,0],pan=[0,0],active=true,spinning=false,frame=0,last=0,dirty=true;
   const graticule=d3.geoGraticule10(),flatGrid=d3.geoGraticule().step([30,30])(),sphere={type:'Sphere'},elements=new Map(),pointers=new Map(),pulsed=new Map();
   let gesture=null,dragged=false,drawnPoints=[],reserved=[],introDone=false,guideReady=false,guideFailed=false,lastScope=null,viewTouched=false;
+  let surface,introEnd=0,allowIntro=false,mobile=false,compact=false,peek=0;
+  function addSurface(){surface=window.NewsmapSurface(wrap,request);request();}
   const stars=Array.from({length:115},(_,i)=>({x:((i*73.213+17)%997)/997,y:((i*137.9+53)%991)/991,r:i%19===0?1.5:i%3===0?.9:.5,a:i%7===0?.65:.25}));
   function circle(x,y,r){ctx.beginPath();ctx.arc(x,y,Math.max(0,r),0,Math.PI*2);}
-  function stop(){spinning=false;spinButton.setAttribute('aria-pressed','false');spinButton.setAttribute('aria-label','지구본 회전 시작');spinButton.querySelector('span').textContent='회전 시작';if(frame){cancelAnimationFrame(frame);frame=0;}last=0;}
+  function stop(){introEnd=0;spinning=false;spinButton.setAttribute('aria-pressed','false');spinButton.setAttribute('aria-label','지구본 회전 시작');spinButton.querySelector('span').textContent='회전 시작';if(!active&&frame){cancelAnimationFrame(frame);frame=0;}last=0;}
   function request(){dirty=true;if(active&&!frame)frame=requestAnimationFrame(draw);}
   function cancelGuide(){pulsed.clear();request();}
   function interact(){viewTouched=true;cancelGuide();}
@@ -28,18 +30,20 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
       rotation=[-candidates[0].center[0],-candidates[0].center[1],0];view=configure();
     }
     if(!guideFailed&&!media.matches)candidates.filter(g=>g.pulse&&visiblePoint(g,view)).slice(0,3).forEach((g,i)=>pulsed.set(g.country,performance.now()+i*220));
+    if(allowIntro&&!viewTouched&&!guideFailed&&!media.matches&&!flat&&!selected){
+      startSpin();last=performance.now();introEnd=last+12000;
+    }
     return view;
   }
   function configure(){
-    const mobile=matchMedia('(max-width:700px)').matches;
-    const peek=mobile?parseFloat(getComputedStyle(root.querySelector('.world-stage'),'::before').height)||210:0;
-    const usable=h-peek,compact=mobile&&matchMedia('(max-height:620px)').matches;
+    const usable=h-peek;
     const globeTop=100,globeBottom=Math.max(globeTop+80,usable-56);
-    const center=compact?[w*.5,(globeTop+globeBottom)/2]:mobile?[w*.5,Math.max(155,usable*.55+30)]:[w*.52,h*.54];
-    const radius=compact?Math.min(w*.43,(globeBottom-globeTop)/2):mobile?Math.max(80,Math.min(w*.43,(usable-120)/2)):Math.min(w*.41,(h-170)/2,310);
+    const narrow=!mobile&&w<815;
+    const center=compact?[w*.5,(globeTop+globeBottom)/2]:mobile?[w*.5,(102+usable-128)/2]:narrow?[w*.54,h*.49]:[w*.52,h*.50];
+    const radius=compact?Math.min(w*.43,(globeBottom-globeTop)/2):mobile?Math.max(52,Math.min(w*.43,(usable-232)/2)):Math.max(60,Math.min(w*.41,(h-(narrow?195:140))/2,370));
     if(flat){
-      const top=mobile?(compact?84:100):130;
-      const bottom=mobile?Math.max(top+65,usable-148):Math.max(180,usable-80);
+      const top=mobile?(compact?112:100):130;
+      const bottom=mobile?Math.max(top+65,usable-(compact?62:131)):Math.max(180,usable-80);
       projection=d3.geoEquirectangular().fitExtent([[24,top],[w-24,bottom]],sphere);
       const size=projection.scale();projection.scale(size*scale).translate([w/2+pan[0],(top+bottom)/2+pan[1]]);
     }else projection=d3.geoOrthographic().translate(center).scale(radius*scale).rotate(rotation).clipAngle(90).precision(.5);
@@ -47,20 +51,30 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
   }
   function draw(time){
     frame=0;if(!active)return;
-    if(spinning){if(last)rotation[0]+=(time-last)*.0028;last=time;dirty=true;}
+    let delta=0;
+    if(spinning){
+      delta=last?Math.max(0,Math.min(time-last,500)):0;
+      last=time;dirty=true;
+      if(introEnd){
+        const remaining=Math.max(0,introEnd-time);
+        rotation[0]+=delta*(mobile ? .0008 : .0012)*Math.min(1,remaining/900);
+        if(!remaining)stop();
+      }else rotation[0]+=delta*.0028;
+    }
     if(!dirty&&!spinning)return;dirty=false;
     if(!w||!h)return;
     let view=configure();if(!introDone&&guideReady)view=beginGuide(view);
-    const {mobile,center,radius,usable}=view;
+    const {center,radius,usable}=view;
     ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
-    if(!flat)for(const s of stars){ctx.fillStyle='rgba(180,225,235,'+s.a+')';circle(s.x*w,s.y*h,s.r);ctx.fill();}
+    const relief=!flat&&surface?.globe(w,h,ratio,view,rotation,delta);
+    if(!flat&&!surface)for(const s of stars){ctx.fillStyle='rgba(180,225,235,'+s.a+')';circle(s.x*w,s.y*h,s.r);ctx.fill();}
     const path=d3.geoPath(projection,ctx);
     if(!flat){
-      const halo=ctx.createRadialGradient(center[0],center[1],radius*.95,center[0],center[1],radius*1.16);
-      halo.addColorStop(0,'#489db43b');halo.addColorStop(.4,'#2467871c');halo.addColorStop(1,'#24678700');ctx.fillStyle=halo;circle(...center,radius*1.16);ctx.fill();
+      const halo=ctx.createRadialGradient(center[0],center[1],radius*.98,center[0],center[1],radius*1.15);
+      halo.addColorStop(0,'#58bdff00');halo.addColorStop(.12,'#58bdff60');halo.addColorStop(.38,'#2688ed2a');halo.addColorStop(1,'#24678700');ctx.fillStyle=halo;circle(...center,radius*1.15);ctx.fill();
     }
-    if(flat){ctx.fillStyle='#E8F1F3';ctx.fillRect(0,0,w,h);}
-    else{
+    if(flat){ctx.fillStyle='#E8F1F3';ctx.fillRect(0,0,w,h);surface?.atlas(ctx,projection);}
+    else if(!relief){
       ctx.beginPath();path(sphere);
       const ocean=ctx.createLinearGradient(0,center[1]-radius,w,h);ocean.addColorStop(0,'#1b475b');ocean.addColorStop(.55,'#102e44');ocean.addColorStop(1,'#081d30');ctx.fillStyle=ocean;ctx.fill();
       ctx.strokeStyle='#467c8b88';ctx.lineWidth=.8;ctx.stroke();
@@ -69,22 +83,26 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
     for(const f of geography.features){
       ctx.beginPath();path(f);
       const g=mapGroups.get(f.id);
-      ctx.fillStyle=flat?(f.id===selected?'#A3D8CF':g?'#D8EAE5':f.id==='AQ'?'#EEF3F2':'#F9F8F4'):(f.id===selected?'#4e9585':g?(g.placeCount?'#306f71':'#244d60'):'#1b3b4f');
-      ctx.fill();ctx.strokeStyle=flat?(f.id===selected?'#087B79':'#B8C9CC'):(f.id===selected?'#9ff0cc':'#4b75877a');ctx.lineWidth=f.id===selected?1.15:flat?.65:.5;ctx.stroke();
+      const chosen=f.id===selected;
+      ctx.fillStyle=flat?(chosen?'#63baaec9':g?'#daf1da70':'#fffaf262'):
+        relief?(chosen?'#42d7ac85':g?.placeCount?'#23bba438':g?'#2f95c124':'#09182815'):
+        (chosen?'#4e9585':g?(g.placeCount?'#306f71':'#244d60'):'#1b3b4f');
+      ctx.fill();ctx.strokeStyle=flat?(chosen?'#087B79':'#77979dc4'):(chosen?'#bdffdd':relief?'#d3f5ff85':'#4b75877a');
+      ctx.lineWidth=chosen?1.3:flat?.65:.55;ctx.stroke();
     }
-    ctx.beginPath();path(flat?flatGrid:graticule);ctx.lineWidth=.5;ctx.strokeStyle=flat?'#D0E0E355':'#87b4c217';ctx.stroke();
+    ctx.beginPath();path(flat?flatGrid:graticule);ctx.lineWidth=.5;ctx.strokeStyle=flat?'#598b9b35':'#c8e6ff22';ctx.stroke();
     if(!flat){
       ctx.save();circle(...center,radius);ctx.clip();
-      const shade=ctx.createRadialGradient(center[0]-radius*.35,center[1]-radius*.4,radius*.1,center[0],center[1],radius*1.1);
-      shade.addColorStop(0,'#9ee6df05');shade.addColorStop(.6,'#04132008');shade.addColorStop(.9,'#010b1a55');shade.addColorStop(1,'#000512a8');ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);ctx.restore();
-      circle(...center,radius);ctx.strokeStyle='#6aa0b77a';ctx.lineWidth=1;ctx.stroke();
+      const shade=ctx.createRadialGradient(...center,radius*.66,...center,radius);
+      shade.addColorStop(0,'#05162b00');shade.addColorStop(.78,'#02132730');shade.addColorStop(.98,'#6fc8ff40');shade.addColorStop(1,'#aee3ff99');
+      ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);ctx.restore();
+      circle(...center,radius);ctx.strokeStyle='#9ad4ffc4';ctx.lineWidth=1;ctx.stroke();
     }
     drawnPoints=[];
     const placed=reserved.map(box=>[...box]);
     const centerCoords=projection.invert(flat?[w/2,h/2]:center);
-    let labels=0;
     let animatingPulse=false;
-    const sorted=[...groups].sort((a,b)=>(b.country===selected)-(a.country===selected)||(b.latest||0)-(a.latest||0)||b.count-a.count);
+    const sorted=[...groups].sort((a,b)=>(b.country===selected)-(a.country===selected)||b.count-a.count||(b.latest||0)-(a.latest||0));
     for(const g of sorted){
       const el=elements.get(g.country);if(!el)continue;
       const front=flat||d3.geoDistance(g.center,centerCoords)<Math.PI/2-.025;
@@ -105,18 +123,46 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
         if(elapsed<5500)animatingPulse=true;
       }
       drawnPoints.push({country:g.country,x,y});
-      ctx.fillStyle=flat?(g.placeCount?'#087B79':'#E8F1F3'):(g.placeCount?'#65e0bc':'#1c4650');ctx.strokeStyle=flat?'#087B79':'#7ddabe';ctx.lineWidth=1;
-      if(g.placeCount&&!flat){ctx.shadowColor='#65e0bc';ctx.shadowBlur=9;}circle(x,y,g.country===selected?5:3);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
-      const width=Math.min(150,g.name.length*(mobile?10:11)+45),box=[Math.min(x,w-width-10),y-22,width,44];
-      const overlap=placed.some(b=>box[0]<b[0]+b[2]+6&&box[0]+box[2]+6>b[0]&&box[1]<b[1]+b[3]+4&&box[1]+box[3]+4>b[1]);
-      if(overlap||labels>=(flat?(mobile?(scale>=1.5?8:4):(scale>=1.5?16:10)):(mobile?7:18))){el.hidden=true;continue;}
-      placed.push(box);labels++;el.hidden=false;el.style.left=(box[0]+8)+'px';el.querySelector('i').style.left=(x-box[0]-7)+'px';el.style.top=y+'px';
+      const dot=g.country===selected?5:3.5;
+      ctx.strokeStyle=flat?'#ffffff':'#07182b';ctx.lineWidth=3.6;
+      circle(x,y,dot);ctx.stroke();
+      ctx.fillStyle=flat?(g.placeCount?'#087B79':'#fff'):(g.placeCount?'#63f7c6':'#11293b');
+      ctx.strokeStyle=flat?'#087B79':'#a1ffe4';ctx.lineWidth=1.4;
+      ctx.fill();ctx.stroke();
+    }
+    // Keep a fixed touch target and try the opposite side before losing a label.
+    // No label may sit over a neighbouring country's selectable dot.
+    const limit=flat?(mobile?(scale>=1.5?8:4):(scale>=1.5?16:10)):(mobile?7:18);
+    const anchors=[];
+    for(const {country,x,y} of drawnPoints){
+      const el=elements.get(country);
+      if(anchors.length>=limit||anchors.some(p=>Math.hypot(x-p.x,y-p.y)<10)){el.hidden=true;continue;}
+      const width=el.labelWidth;
+      const box=[x+10,x-10-width].map(left=>[left,y-22,width,44]).find(([l,t])=>
+        l>=4&&l+width<=w-4&&t>=0&&t+44<=usable&&
+        !placed.some(([bx,by,bw,bh])=>l<bx+bw+3&&l+width+3>bx&&t<by+bh+1&&t+45>by)&&
+        !drawnPoints.some(p=>Math.abs(p.y-y)<20&&p.x>l-6&&p.x<l+width+6));
+      if(!box){el.hidden=true;continue;}
+      placed.push(box);anchors.push({x,y});el.hidden=false;
+      el.style.left=box[0]+'px';el.style.top=y+'px';
     }
     if(spinning||animatingPulse){dirty=true;frame=requestAnimationFrame(draw);}
   }
+  function measureLabels(){
+    ctx.font='600 '+(mobile&&!flat?11:12)+'px '+(getComputedStyle(wrap).fontFamily||'sans-serif');
+    for(const el of elements.values()){
+      const label=el.querySelector('span').textContent;
+      el.labelWidth=Math.max(44,Math.ceil(ctx.measureText(label)?.width||label.length*12)+18);
+      el.style.width=el.labelWidth+'px';
+    }
+  }
   function measureReserved(){
+    mobile=matchMedia('(max-width:700px)').matches;
+    compact=mobile&&matchMedia('(max-height:620px)').matches;
+    peek=mobile?parseFloat(getComputedStyle(root.querySelector('.world-stage'),'::before').height)||210:0;
+    measureLabels();
     const rect=wrap.getBoundingClientRect();
-    reserved=[...root.querySelectorAll('.world-space-heading,.world-map-switch,.world-controls,.world-map-legend,.world-map-note')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height).map(r=>[r.left-rect.left,r.top-rect.top,r.width,r.height]);
+    reserved=[...root.querySelectorAll('.world-space-heading,.world-map-switch,.world-controls,.world-map-legend,.world-map-note,#world-key')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height).map(r=>[r.left-rect.left,r.top-rect.top,r.width,r.height]);
   }
   function resize(){
     const rect=wrap.getBoundingClientRect();if(!rect.width||!rect.height)return;
@@ -124,9 +170,10 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
     canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);measureReserved();request();
   }
   function update(next,id,mode,guide={}){
-    guideReady=guide.ready!==false;guideFailed=guide.failed===true;
+    allowIntro=guide.intro===true;guideReady=guide.ready!==false;guideFailed=guide.failed===true;
     const scope=guide.scope??id+':'+mode;
-    if(guideFailed||(lastScope!==null&&scope!==lastScope))cancelGuide();lastScope=scope;
+    if(guideFailed||(lastScope!==null&&scope!==lastScope)){cancelGuide();pauseIntro();}
+    lastScope=scope;
     const oldFlat=flat;groups=next;selected=id;flat=mode;if(oldFlat!==flat){scale=1;pan=[0,0];stop();}
     const keep=new Set(next.map(g=>g.country));for(const [key,el] of elements)if(!keep.has(key)){el.remove();elements.delete(key);}
     for(const g of groups){
@@ -141,12 +188,18 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
     canvas.setAttribute('aria-label',flat?'세계 뉴스 평면지도. 방향키로 이동하고 더하기 빼기로 확대합니다.':'세계 뉴스 지구본. 드래그 또는 방향키로 회전하고 더하기 빼기로 확대합니다. 나라 선택과 기사 목록으로도 탐색할 수 있습니다.');
     measureReserved();request();
   }
-  function clampScale(value){return Math.max(flat?1:.8,Math.min(flat?(matchMedia('(max-width:700px)').matches?6:4):3,value));}
+  function clampScale(value){return Math.max(flat?1:.8,Math.min(flat?(mobile?6:4):3,value));}
   function zoom(factor){stop();interact();scale=clampScale(scale*factor);request();}
   function home(){stop();interact();rotation=[-115,-18,0];scale=1;pan=[0,0];request();}
   function focus(coords){stop();interact();if(flat){configure();const point=projection(coords),targetY=projection.translate()[1]-pan[1];pan=[pan[0]+w/2-point[0],pan[1]+targetY-point[1]];}else rotation=[-coords[0],-coords[1],0];request();}
-  function setActive(value){active=value;if(!value){cancelGuide();stop();}else resize();}
-  function spin(){if(media.matches||flat)return;interact();if(spinning)stop();else{spinning=true;spinButton.setAttribute('aria-pressed','true');spinButton.setAttribute('aria-label','지구본 회전 정지');spinButton.querySelector('span').textContent='회전 정지';last=0;request();}}
+  function setActive(value){active=value;if(!value){if(chooser?.open)chooser.close();cancelGuide();stop();}else resize();}
+  function startSpin(){spinning=true;spinButton.setAttribute('aria-pressed','true');spinButton.setAttribute('aria-label','지구본 회전 정지');spinButton.querySelector('span').textContent='회전 정지';last=0;}
+  function spin(){if(media.matches||flat)return;interact();if(spinning)stop();else startSpin();}
+  function pauseIntro(){if(introEnd){stop();interact();}}
+  pins.addEventListener('focusin',pauseIntro);
+  pins.addEventListener('pointermove',e=>{if(e.movementX||e.movementY)pauseIntro();});
+  pins.addEventListener('pointerdown',stop);
+  canvas.addEventListener('focus',pauseIntro);
   canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001));},{passive:false});
   canvas.addEventListener('keydown',e=>{
     if(['+','=','-'].includes(e.key)){e.preventDefault();zoom(e.key==='-'?1/1.2:1.2);return;}
@@ -165,13 +218,28 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
     else if(points.length===1&&gesture.points.length===1){const dx=e.clientX-gesture.points[0][0],dy=e.clientY-gesture.points[0][1];if(Math.hypot(dx,dy)>6)dragged=true;if(flat)pan=[gesture.pan[0]+dx,gesture.pan[1]+dy];else rotation=[gesture.rotation[0]+dx*.3,Math.max(-85,Math.min(85,gesture.rotation[1]-dy*.3)),0];}
     request();
   });
+  function chooseNearby(point){
+    if(!chooser)return false;
+    const distance=p=>Math.hypot(p.x-point[0],p.y-point[1]);
+    const nearby=drawnPoints.filter(p=>distance(p)<22).sort((a,b)=>distance(a)-distance(b));
+    if(nearby.length<2)return false;
+    chooser.querySelector('div').replaceChildren(...nearby.map(({country})=>{
+      const button=document.createElement('button');
+      button.textContent=elements.get(country).querySelector('span').textContent+'건';
+      button.addEventListener('click',()=>{chooser.close();onSelect(country);});
+      return button;
+    }));
+    chooser.showModal();
+    return true;
+  }
   function release(e){
     if(!pointers.has(e.pointerId))return;
     if(e.type==='pointerup'&&!dragged&&pointers.size===1&&projection){
       const rect=canvas.getBoundingClientRect(),point=[e.clientX-rect.left,e.clientY-rect.top];
-      const near=window.NewsmapWorldRules.nearestCountry(drawnPoints,point,matchMedia('(max-width:700px)').matches?22:12);
-      if(near)onSelect(near);
-      else{
+      const near=window.NewsmapWorldRules.nearestCountry(drawnPoints,point,mobile?22:12);
+      if(near){
+        if(!(mobile&&chooseNearby(point)))onSelect(near);
+      }else{
         const coords=projection.invert(point),projected=coords&&projection(coords);
         if(coords&&projected&&Math.hypot(projected[0]-point[0],projected[1]-point[1])<3){const f=geography.features.find(f=>d3.geoContains(f,coords));if(f)onSelect(f.id);}
       }
@@ -182,5 +250,6 @@ window.NewsmapGlobe=(root,geography,onSelect)=>{
   canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',e=>pointers.delete(e.pointerId));
   media.addEventListener('change',()=>{cancelGuide();stop();request();});
   new ResizeObserver(resize).observe(wrap);resize();
-  return {update,zoom,home,focus,resize,setActive,spin,stop,cancelGuide};
+  document.fonts?.ready.then(()=>{measureReserved();request();});
+  return {update,zoom,home,focus,resize,setActive,spin,stop,pauseIntro,cancelGuide,addSurface};
 };

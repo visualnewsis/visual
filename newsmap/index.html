@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="../assets/visual-header.css?v=20261202-new-content1">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="style.css?v=20261201-updates-space">
-  <link rel="stylesheet" href="world.css?v=20261114-4">
+  <link rel="stylesheet" href="world.css?v=20261212-earth">
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-6BKMWE02W5"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6BKMWE02W5');</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"여기뉴스","alternateName":["여기 뉴스"],"url":"https://visual.newsis.com/newsmap/","description":"여기 무슨 일 있어? 우리 동네부터 세계까지 뉴시스 기사를 지역과 나라별로 탐색하는 뉴스 지도","applicationCategory":"NewsApplication","operatingSystem":"Any","inLanguage":"ko-KR","isAccessibleForFree":true,"publisher":{"@type":"NewsMediaOrganization","name":"뉴시스","url":"https://www.newsis.com/"},"@id":"https://visual.newsis.com/newsmap/#app","image":"https://visual.newsis.com/newsmap/assets/share-here-news-final-20261023.png?v=20261023-final","creator":{"@type":"Person","name":"안재현","jobTitle":["뉴시스 기자","크리에이티브 디렉터"]},"isPartOf":{"@type":"WebSite","name":"VISUAL NEWSIS","url":"https://visual.newsis.com/"},"keywords":["여기뉴스","여기 뉴스","지역 뉴스","동네 뉴스","뉴스 지도","국제 뉴스","세계 뉴스","뉴시스"]}</script>
@@ -46,7 +46,7 @@
   <script defer src="basemap.js?v=20261023-performance"></script>
   <script defer src="mobile-sheet.js?v=20261022-4"></script>
   <script defer src="app.js?v=20261114-world-4"></script>
-  <script defer src="world-entry.js?v=20261114-4"></script>
+  <script defer src="world-entry.js?v=20261212-earth"></script>
 </head>
 <body>
   <a class="skip" href="#results">기사 목록으로 건너뛰기</a>
@@ -103,6 +103,18 @@
         <div class="world-space-heading"><span class="world-eyebrow" id="world-period-label">최근 24시간 보도</span><h2 id="world-map-title">세계에서는<br>무슨 일이 있을까?</h2><p id="world-map-summary">뉴시스 국제기사 일부</p></div>
         <div class="world-map-switch" role="group" aria-label="세계지도 보기 방식"><button id="world-globe" aria-pressed="true">지구본</button><button id="world-flat" aria-pressed="false">평면지도</button></div>
         <div id="world-canvas-wrap"><canvas id="world-canvas" tabindex="0" role="img" aria-label="회전할 수 있는 세계 뉴스 지구본. 방향키로 회전하고 더하기 빼기로 확대합니다. 나라 선택과 기사 목록으로도 탐색할 수 있습니다."></canvas><div id="world-pins" aria-label="지도에 보이는 나라"></div></div>
+        <button type="button" id="world-key" aria-haspopup="dialog">지도 기호</button>
+        <dialog id="world-key-info" class="world-dialog" aria-labelledby="world-key-title">
+          <h2 id="world-key-title">지도 기호</h2>
+          <p>● 기사 속 장소　　 ○ 관련 국가</p>
+          <p>국가 옆 숫자는 기사 수입니다. 점은 국가별 대표 위치를 나타내며 실제 사건 지점과 다를 수 있습니다.</p>
+          <form method="dialog"><button>닫기</button></form>
+        </dialog>
+        <dialog id="world-nearby" class="world-dialog" aria-labelledby="world-nearby-title">
+          <h2 id="world-nearby-title">어느 나라의 소식을 볼까요?</h2>
+          <div></div>
+          <form method="dialog"><button>취소</button></form>
+        </dialog>
         <p class="world-map-notice" id="world-map-notice" role="status">지구본을 준비하고 있습니다. 기사 목록은 먼저 볼 수 있어요.</p>
         <button id="world-retry" class="world-retry" hidden>다시 확인</button>
         <div class="world-controls" role="group" aria-label="지구본 조작"><button id="world-spin" aria-pressed="false" aria-label="지구본 회전 시작">↻ <span>회전 시작</span></button><button id="world-find" hidden>국가 찾기</button><button id="world-home" aria-label="세계지도 초기화">지도 초기화</button><button id="world-zoom-in" aria-label="세계지도 확대">+</button><button id="world-zoom-out" aria-label="세계지도 축소">−</button><button id="world-expand" aria-label="세계지도 크게 보기" aria-pressed="false">⤢</button></div>
