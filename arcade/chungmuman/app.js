@@ -56,11 +56,26 @@ function slide(){
   window.gtag?.('event','chungmuman_slide');
 }
 
+const runnerArt=document.querySelector('#runnerArt').content;
+
 function spawn(){
   const spec=patterns[patternIndex%patterns.length];patternIndex+=1;
   const el=document.createElement('div');el.className=`object ${spec.type}`;el.dataset.label=spec.label;
-  if(spec.type==='gap'||spec.type==='wide-gap')el.innerHTML='<i></i><b>뉴스 누락</b>';
-  else el.textContent=spec.label;
+  const artType=spec.type==='wide-gap'?'gap':spec.type;
+  const art=runnerArt.querySelector(`[data-art="${artType}"]`).cloneNode(true);
+  if(artType==='gap'){
+    const label=document.createElement('b');
+    label.textContent=spec.label;
+    el.append(label);
+  }else art.querySelector('text').textContent=spec.label;
+  el.append(art);
+
+  const cue=document.createElement('span');
+  cue.className=`move-cue ${spec.action}`;
+  const chevron=runnerArt.querySelector('[data-art="move"]');
+  cue.append(chevron.cloneNode(true));
+  if(spec.action==='double')cue.append(chevron.cloneNode(true));
+  el.append(cue);
   layer.append(el);objects.push({el,x:stage.clientWidth+80,spec,resolved:false});
 }
 

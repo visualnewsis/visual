@@ -23,7 +23,7 @@
   <link rel="icon" type="image/png" href="https://image.newsis.com/n_www/images/ci/2024/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@600;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=20261212-press">
   <link rel="stylesheet" href="../cross-game-nav.css">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Game","name":"충무맨","url":"https://visual.newsis.com/arcade/chungmuman/","genre":["Runner","News game"],"inLanguage":"ko-KR","isAccessibleForFree":true,"creator":{"@type":"Person","name":"안재현","alternateName":["크리에이티브 디렉터 안재현","크리에이티브 디렉터 = 안재현","크리에이티브 안재현","디렉터 안재현","JAEHYEON AN","Creative Director Jaehyeon An"],"jobTitle":["크리에이티브 디렉터","뉴시스 기자"],"description":"뉴시스 기자이자 비주얼 저널리스트. 비주얼 뉴시스의 편집#, 충무로딩, 계산대로의 기획·취재·디자인·개발을 모두 맡고 있습니다.","worksFor":{"@type":"NewsMediaOrganization","name":"뉴시스","url":"https://www.newsis.com/"}},"publisher":{"@type":"NewsMediaOrganization","name":"뉴시스","url":"https://www.newsis.com/"}}</script>
   <link rel="stylesheet" href="../assets/arcade-more-games.css?v=20260901-1">
@@ -43,12 +43,12 @@
 
     <section class="game-section" id="game" aria-labelledby="gameTitle">
       <div class="game-head"><div><p>오늘의 취재 · 약 1분</p><h2 id="gameTitle">마감을 피해<br>뉴스를 모아주세요</h2></div><dl><div><dt>뉴스</dt><dd><span id="score">0</span> / 7</dd></div><div><dt>콤보</dt><dd id="combo">0</dd></div><div><dt>거리</dt><dd id="distance">0m</dd></div></dl></div>
-      <div class="game-stage" id="stage" tabindex="0" role="application" aria-label="충무맨 달리기 게임. 스페이스바나 화면을 눌러 점프하세요.">
+      <div class="game-stage" id="stage" tabindex="0" role="application" aria-label="충무맨 달리기 게임. 스페이스바나 화면을 눌러 점프하고 아래 방향키나 아래로 쓸기로 슬라이드하세요.">
         <div class="skyline" aria-hidden="true"></div><div class="road" aria-hidden="true"></div>
         <div class="deadline" id="deadline" aria-hidden="true"><i>마 감</i></div>
         <div class="runner" id="runner" aria-hidden="true"></div>
         <div class="objects" id="objects" aria-hidden="true"></div>
-        <div class="start-panel" id="startPanel"><p><b>점프</b> SPACE · <b>슬라이딩</b> ↓<br><span>모바일은 위로 쓸기 · 아래로 쓸기</span></p><button type="button" id="startButton">취재 시작</button></div>
+        <div class="start-panel" id="startPanel"><p><b>⌃ 점프　⌃⌃ 2단 점프　⌄ 슬라이딩</b><br><span>키보드　SPACE · ↓<br>모바일　위로 쓸기 · 아래로 쓸기</span></p><button type="button" id="startButton">취재 시작</button></div>
         <div class="game-note" aria-hidden="true"><span id="shield">보호막 없음</span> · 마감이 쫓아오고 · 취재거리는 없고</div>
       </div>
       <div class="mobile-control"><button type="button" id="slideButton">슬라이딩</button><button type="button" id="jumpButton">점프</button></div>
@@ -62,7 +62,113 @@
 
   <section class="other-games"><div><p>PLAY ANOTHER</p><h2>다른 게임도<br>하러가기</h2></div><nav><a href="/arcade/puzzle/"><span>01</span><b>조각 사진관</b></a><a href="/arcade/omok/"><span>02</span><b>뉴스 오목</b></a><a href="/arcade/tarot/"><span>03</span><b>충무로 타로#</b></a><a href="/arcade/output/"><span>04</span><b>제목있음</b></a><a href="/arcade/words/"><span>06</span><b>낱말수선소</b></a><a href="/arcade/brickrunch/"><span>09</span><b>벽크크</b></a></nav></section>
   <footer><a href="../">충무로딩</a><small>크리에이티브 디렉터 = 안재현</small><span>© NEWSIS</span></footer>
-  <script defer src="./app.js?v=20261025-1"></script>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <g id="pressPlus">
+        <circle r="15" fill="#0d735f" stroke="#fffbea" stroke-width="4"/>
+        <circle r="15" stroke-width="2.5"/>
+        <path stroke="#fff" stroke-width="5" d="M-7 0H7M0-7V7"/>
+      </g>
+      <path id="pressShine" fill="#ffdc65" stroke-width="2.5" d="M0-12 3-3 11 0 3 3 0 12-3 3-11 0-3-3Z"/>
+      <path id="moveChevron" d="M2 9 16 2l14 7v8l-14-7-14 7Z"/>
+    </defs>
+  </svg>
+  <template id="runnerArt">
+    <svg data-art="move" viewBox="0 0 32 19">
+      <use href="#moveChevron" stroke="#fffbea" stroke-width="5"/>
+      <use href="#moveChevron"/>
+    </svg>
+    <svg data-art="fake" viewBox="0 0 204 102">
+      <g class="slipstream">
+        <path stroke="#fff9e6" stroke-width="8" d="M165 16h22m-15 34h26m-39 22h16"/>
+        <path d="M165 16h22m-15 34h26m-39 22h16"/>
+      </g>
+      <path stroke="#fff9e6" stroke-width="10" d="M6 56 152 7l-22 29 44-8-30 56-61-9-24 20-10-29Z"/>
+      <path fill="#cd342c" d="M6 56 152 7 83 75 59 95 49 66Z"/>
+      <path fill="#862536" d="M6 56 152 7 59 95 49 66Z"/>
+      <path fill="#cd342c" d="m6 56 168-28-30 56Z"/>
+      <path stroke="#fff" opacity=".46" stroke-width="2.5" d="m71 49 93-16"/>
+      <path fill="#fff" d="m33 52 31-5q-8 25-31 5Z"/>
+      <circle cx="46" cy="53" r="4" fill="currentColor" stroke="none"/>
+      <text x="110" y="65" text-anchor="middle" stroke="none" fill="#fff"></text>
+    </svg>
+
+    <svg data-art="false-tip" viewBox="0 0 165 104">
+      <g class="slipstream">
+        <path stroke="#fff9e6" stroke-width="8" d="M122 24h24m-15 22h27m-42 23h24"/>
+        <path d="M122 24h24m-15 22h27m-42 23h24"/>
+      </g>
+      <g transform="rotate(-7 63 47)">
+        <rect x="8" y="15" width="110" height="65" rx="7" stroke="#fff9e6" stroke-width="10"/>
+        <rect x="8" y="15" width="110" height="65" rx="7" fill="#c9a6ff"/>
+        <path fill="#7750aa" d="M10 77 63 32l53 45q-2 3-7 3H17q-5 0-7-3Z"/>
+        <path fill="#f1deff" d="m10 18 48 31q5 3 10 0l48-31q-2-3-7-3H17q-5 0-7 3Z"/>
+        <path fill="#432863" d="M10 50h106v23q0 7-7 7H17q-7 0-7-7Z"/>
+        <circle cx="63" cy="30" r="20" fill="#cc392b"/>
+        <path stroke="#fff" stroke-width="6" d="M55 22l16 16m0-16L55 38"/>
+        <text x="63" y="72" fill="#fff"></text>
+      </g>
+    </svg>
+
+    <svg data-art="coffee" viewBox="0 0 110 108">
+      <ellipse cx="55" cy="99" rx="44" ry="7" fill="#0e1923" stroke="none"/>
+      <g class="steam" stroke="white" stroke-width="4">
+        <path d="M32 28c6-7-8-11 0-19m14 17c7-10-7-12 1-23m13 25c7-7-6-10 1-17"/>
+      </g>
+      <path d="M71 47c43-14 38 35-2 31" stroke="#fff8d8" stroke-width="17"/>
+      <path d="M71 47c43-14 38 35-2 31" stroke-width="13"/>
+      <path d="M71 47c43-14 38 35-2 31" stroke="#ffcc57" stroke-width="6"/>
+      <path fill="#fff6ce" stroke="#fff6ce" stroke-width="10" d="M12 40q34-20 68 0l-3 34q-1 23-31 23T15 74Z"/>
+      <path fill="#37d1c3" d="M12 40h68l-3 34q-1 23-31 23T15 74Z"/>
+      <path fill="#008e93" stroke="none" d="m69 44 9-3-3 33q-1 21-29 21-19 0-25-10 44 10 46-15Z"/>
+      <path stroke="#abfff1" d="m20 52 2 21"/>
+      <ellipse cx="46" cy="40" rx="34" ry="10" fill="#fff2c9"/>
+      <ellipse cx="46" cy="42" rx="27" ry="6" fill="#683725" stroke="none"/>
+      <path d="M27 42q9-5 21-3" stroke="#f6b560" stroke-width="2.5"/>
+      <text x="45" y="78" fill="currentColor"></text>
+      <use href="#pressPlus" x="93" y="23"/>
+    </svg>
+
+    <svg data-art="beat" viewBox="0 0 137 103">
+      <g transform="rotate(-7 63 53)">
+        <rect x="11" y="16" width="101" height="78" rx="8" fill="#1abcae" stroke="#fff9df" stroke-width="10"/>
+        <rect x="11" y="16" width="101" height="78" rx="8" fill="#19b7ab"/>
+        <path fill="#fff9e5" d="M15 12h86q6 0 6 6v51L89 86H15q-6 0-6-6V18q0-6 6-6Z"/>
+        <path fill="#ffca50" d="m89 86 1-17h17Z" stroke-width="3"/>
+        <path stroke="#9bcaca" stroke-width="3" d="M19 32h78M19 70h58m-58 7h32"/>
+        <path stroke-width="6" d="M23 6v13M40 6v13M57 6v13M74 6v13M91 6v13"/>
+        <text x="57" y="60" fill="currentColor"></text>
+      </g>
+      <g transform="rotate(22 114 55)" stroke-width="3">
+        <path fill="#ffca50" d="M107 25h14v47l-7 15-7-15Z"/>
+        <path fill="#f97956" d="M107 35v-9q0-5 7-5t7 5v9Z"/>
+        <path fill="#fff1be" d="M107 72h14l-7 15Z"/>
+      </g>
+      <use href="#pressPlus" x="12" y="15"/>
+    </svg>
+
+    <svg data-art="scoop" viewBox="0 0 128 125">
+      <path fill="#00b6b2" d="m40 70-21 46 21-7 11 11 13-41 13 41 11-11 21 7-21-46Z"/>
+      <path fill="#e78a27" stroke="#fff9df" stroke-width="10" d="m64 5 14 12 19-2 3 19 16 10-8 18 4 18-18 7-8 17-22-5-22 5-8-17-18-7 4-18-8-18 16-10 3-19 19 2Z"/>
+      <path fill="#ffbf35" d="m64 5 14 12 19-2 3 19 16 10-8 18 4 18-18 7-8 17-22-5-22 5-8-17-18-7 4-18-8-18 16-10 3-19 19 2Z"/>
+      <circle cx="64" cy="56" r="36" fill="#ffe57c" stroke-width="3"/>
+      <path d="M35 54q5-27 32-28" stroke="#fff9db" stroke-width="5"/>
+      <path fill="#fc782c" d="m64 26 3 6 7 1-5 5 1 6-6-3-6 3 1-6-5-5 7-1Z" stroke-width="2"/>
+      <text x="64" y="72" fill="currentColor"></text>
+      <use href="#pressPlus" x="110" y="19"/>
+      <use href="#pressShine" x="12" y="87"/>
+    </svg>
+
+    <svg data-art="gap" viewBox="0 0 160 124" preserveAspectRatio="none">
+      <path fill="#11151d" d="M14 124 4 105l9-18L3 62l10-15-8-23 18 3L34 8l20 14L75 7l11 16 24-17 11 20 25-9-6 25 15 18-9 21 10 17-11 26Z"/>
+      <path fill="#66362c" d="m5 24 18 3L34 8l20 14L75 7l11 16 24-17 11 20 25-9-6 25-26 7-8-17-24 15-12-12-21 11-13-14-21 17Z"/>
+      <path stroke="#ae6145" stroke-width="4" d="M14 124 4 105l9-18L3 62m152-2-9 21 10 17-11 26"/>
+      <path stroke="#ff864b" stroke-width="5" d="m4 62 10-14-9-24 18 3L34 8l20 14L75 7l11 16 24-17 11 20 25-9-6 25 15 18"/>
+      <path stroke="#ffd579" d="m23 27 11-19 12 8m55-4 9-6 11 20"/>
+      <path stroke="#a45537" stroke-width="3" d="m29 97 8 7 6-9Zm82-43 6 6 5-10Zm20 52 9-8-10-4Z"/>
+    </svg>
+  </template>
+  <script defer src="./app.js?v=20261212-press"></script>
   <script type="module" src="../assets/arcade-more-games.js?v=20261002-1"></script>
 </body>
 </html>
