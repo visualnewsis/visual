@@ -8,7 +8,7 @@ window.NewsmapWorld=root=>{
   const motion=matchMedia('(prefers-reduced-motion:reduce)');
   let dataFailed=window.NewsmapApp?.dataCheckFailed===true;
   const state={country:'',period:'24',q:'',flat:false,motion:storage.get('newsmap:motion')!=='off'};
-  let countries={};
+  let countries={},renderedFlat;
   const date=new Intl.DateTimeFormat('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Seoul'});
   const stamp=s=>date.format(new Date(s));
   const mobile=()=>matchMedia('(max-width:700px)').matches;
@@ -138,9 +138,16 @@ window.NewsmapWorld=root=>{
     syncList(shown,preserve,listView);
     const groups=R.groups(shown).map(g=>({...g,name:name(g.country),center:countries[g.country]?.center,pulse:state.motion&&!motion.matches&&!dataFailed})).filter(g=>g.center);
     const intro=state.motion&&!state.q&&!state.country&&!state.flat&&root.querySelector('.world-sidebar').dataset.drawer!=='open';
-    renderer?.update(groups,state.country,state.flat,{
-      ready:!!data,failed:dataFailed,intro,scope:JSON.stringify([state.country,state.period,state.q,state.flat])
-    });
+    if(renderer){
+      const changedMode=renderedFlat!==undefined&&renderedFlat!==state.flat;
+      renderer.update(groups,state.country,state.flat,{
+        ready:!!data,failed:dataFailed,intro,scope:JSON.stringify([state.country,state.period,state.q,state.flat])
+      });
+      renderedFlat=state.flat;
+      // Focus after update: the new projection resets its viewport on a mode change.
+      const center=changedMode&&countries[state.country]?.center;
+      if(center)renderer.focus(center);
+    }
     if(update)url(replace);
   }
   function select(id,fromMap=false){
