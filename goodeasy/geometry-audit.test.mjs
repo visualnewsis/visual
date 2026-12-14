@@ -12,9 +12,44 @@ for(const [name,build] of Object.entries({...watchBuilders,...otherBuilders})){
  for(const t of [0,.2,.5,.65,.8,1]){Object.assign(s,{time:t,explode:t,phase:t,cycle:t,angle:t,travel:t*4,seconds:t*3600});m.update(s);m.group.updateMatrixWorld(true);m.group.traverse(o=>{assert.ok(o.position.toArray().every(Number.isFinite),name+' transform');if(!o.geometry)return;const a=o.geometry.attributes.position;if(!a)return;for(let i=0;i<a.array.length;i++)assert.ok(Number.isFinite(a.array[i]),name+' finite mesh');});}
  m.group.traverse(o=>{if(o.isMesh)meshes++;});models++;
 }
-const assembly=watchBuilders.assembly();assembly.update({time:30,charge:50,explode:0});const component=id=>assembly.components.find(c=>c.id===id).object,motion=component('motion');
-const center=component('wheel-1'),fourth=component('wheel-3');assert.ok(Math.abs(fourth.rotation.y/center.rotation.y-60)<1e-8,'actual center/fourth rotations');
-const pair=motion.children.filter(o=>o.userData.teeth&&o.position.x===.75);assert.equal(pair.length,2);assert.equal(pair[0].rotation.y,pair[1].rotation.y,'actual intermediate wheel/pinion share angle');
+const assembly=watchBuilders.assembly();
+const component=id=>assembly.components.find(c=>c.id===id).object;
+const motion=component('motion'),center=component('wheel-1'),fourth=component('wheel-3');
+const gear=teeth=>{
+ const matches=motion.children.filter(o=>o.isMesh&&o.userData.teeth===teeth);
+ assert.equal(matches.length,1,`one ${teeth}-tooth motion-work gear`);
+ return matches[0];
+};
+const cannon=gear(12),intermediate=gear(48),pinion=gear(15),hour=gear(45);
+const staff=motion.getObjectByName('Compound minute wheel staff');
+assert.ok(staff,'compound minute wheel has a supporting staff');
+const planarDistance=(a,b)=>{
+ const A=a.getWorldPosition(new T.Vector3()),B=b.getWorldPosition(new T.Vector3());
+ return Math.hypot(A.x-B.x,A.z-B.z);
+};
+const close=(actual,expected,message)=>assert.ok(Math.abs(actual-expected)<1e-8,message);
+
+assembly.update({time:0,charge:50});
+close(planarDistance(intermediate,staff),0,'minute wheel and staff share an axis');
+close(planarDistance(pinion,staff),0,'minute pinion and staff share an axis');
+close(planarDistance(cannon,hour),0,'cannon pinion and hour wheel are concentric');
+for(const [a,b] of [[cannon,intermediate],[pinion,hour]]){
+ close(planarDistance(a,b),a.userData.pitchRadius+b.userData.pitchRadius,'working pitch circles are tangent');
+}
+
+const wheels=[center,fourth,cannon,intermediate,pinion,hour];
+const restingAngles=wheels.map(w=>w.rotation.y);
+for(const time of [60,3600]){
+ assembly.update({time,charge:50});
+ const [centerTurn,fourthTurn,minuteTurn,intermediateTurn,pinionTurn,hourTurn]=
+  wheels.map((w,i)=>w.rotation.y-restingAngles[i]);
+ close(minuteTurn,-time/3600*2*Math.PI,'the minute gear advances with the running movement');
+ close(fourthTurn,centerTurn*60,'fourth wheel advances 60 times per center-wheel turn');
+ close(minuteTurn,centerTurn,'cannon pinion follows the center wheel');
+ close(intermediateTurn,-minuteTurn/4,'12-tooth cannon pinion drives the 48-tooth minute wheel');
+ close(pinionTurn,intermediateTurn,'minute wheel and its pinion rotate together');
+ close(hourTurn,-pinionTurn/3,'15-tooth minute pinion drives the 45-tooth hour wheel');
+}
 const root=new T.Group(),action=createAction(root);action.update({key:1,hammer:1,jack:1,damper:1,vibration:0},0,0);root.updateMatrixWorld(true);const head=action.anchors.hammer.object;let maxY=-Infinity;head.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++)maxY=Math.max(maxY,new T.Vector3().fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).y);});
 assert.ok(Math.abs(maxY-3.66)<1e-5,'felt crown meets the string at strike without penetrating');
 console.log('PIANO hammer peak at strike:',maxY.toFixed(6),'string plane:',3.66,'difference:',(maxY-3.66).toFixed(6));
