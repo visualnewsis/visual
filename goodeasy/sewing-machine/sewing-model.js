@@ -1,4 +1,4 @@
-import {stitchHolePositions,threadMechanismState} from './thread-path.js?v=20261214-alignment1';
+import {stitchHolePositions,threadMechanismState} from './thread-path.js?v=20261214-studio1';
 import {MM,NEEDLE_X,NEEDLE_Z} from './motion.js?v=20261029-release67';
 
 const FABRIC_START_Z=.8;
@@ -167,10 +167,35 @@ export function buildSewingMachine(T, M = {}) {
     "Right column casing",1.80,1.79,0);
   rounded(group,4.5,.31,2.6,.24,wood,
     "Wood plinth",.1,.13,0);
-  const bedShape=new T.Shape();bedShape.moveTo(-2.06,-1.21);bedShape.lineTo(2.26,-1.21);bedShape.lineTo(2.26,1.21);bedShape.lineTo(-2.06,1.21);bedShape.closePath();const cavity=new T.Path();cavity.moveTo(-1.5,-.5);cavity.lineTo(-.25,-.5);cavity.lineTo(-.25,1);cavity.lineTo(-1.5,1);cavity.closePath();bedShape.holes.push(cavity);const bedGeometry=new T.ExtrudeGeometry(bedShape,{depth:.19,bevelEnabled:true,bevelSize:.015,bevelThickness:.012,bevelSegments:2});bedGeometry.rotateX(Math.PI/2);mesh(group,bedGeometry,ivory,"Recessed machine bed",0,1.025,0);
-
-  rounded(group,3.98,.045,2.18,.13,black,
-    "Bed inset",.1,.815,0);
+  // The bed and lower trim enclose the hook from the sides, with a
+  // shared opening through both layers for the needle and rotary hook.
+  function bedFrame(width, depth, height, material, name, y) {
+    const outline=new T.Shape([
+      new T.Vector2(.1-width/2,-depth/2),new T.Vector2(.1+width/2,-depth/2),
+      new T.Vector2(.1+width/2,depth/2),new T.Vector2(.1-width/2,depth/2)
+    ]);
+    const opening=new T.Path([
+      new T.Vector2(-1.54,-.91),new T.Vector2(-1.54,.60),
+      new T.Vector2(-.20,.60),new T.Vector2(-.20,-.91)
+    ]);
+    outline.holes.push(opening);
+    const geometry=new T.ExtrudeGeometry(outline,{
+      depth:height,bevelEnabled:true,bevelSize:.012,bevelThickness:.009,bevelSegments:3
+    });
+    geometry.rotateX(Math.PI/2);
+    return mesh(group,geometry,material,name,0,y,0);
+  }
+  bedFrame(4.32,2.42,.19,ivory,"Recessed machine bed",1.025);
+  bedFrame(4.12,2.24,.16,black,"Bed inset around the hook cavity",.820);
+  bedFrame(4.27,2.38,.26,ivory,"Lower hook housing",.675);
+  // Removable cover over the rear of the bobbin cavity, flush with the plate.
+  mesh(group,new T.BoxGeometry(1.40,.028,.44),steel,
+    "Bobbin access slide plate",-.87,1.036,-.74);
+  mesh(group,new T.BoxGeometry(.20,.005,.063),black,
+    "Recessed slide plate grip",-.87,1.05,-.88);
+  // The cavity floor sits below the rotating hook and loop.
+  mesh(group,new T.BoxGeometry(4.10,.12,2.23),black,
+    "Bottom of hook housing",.1,.365,0);
 
   // Plate: real openings cut from geometry, not painted markings.
   const plateShape=new T.Shape();
@@ -193,10 +218,8 @@ export function buildSewingMachine(T, M = {}) {
     plateShape.holes.push(h);
   }
   hole(-.85,0,.095,.13);
-  for (const x of [-1.05,-.65]) {
-    hole(x,-.24,.075,.31);
-    hole(x,.24,.075,.31);
-  }
+  // Teeth move the full length of these two slots, including at 5 mm.
+  for (const x of [-1.05,-.65]) hole(x,0,.102,.99);
   const plateGeometry=new T.ExtrudeGeometry(plateShape,{
     depth:.028,bevelEnabled:false,curveSegments:12
   });
@@ -220,10 +243,12 @@ export function buildSewingMachine(T, M = {}) {
 
   // Needle: eye is local origin; all movement is applied to this group.
   needle.position.set(N.x,1.65,N.z);
-  cylinder(needle,.026,.026,1.35,steel,
-    "Needle shank",0,.76,0,16);
-  cylinder(needle,.012,.012,.18,steel,
-    "Needle blade",0,.13,0,12);
+  cylinder(needle,.025,.024,1.055,steel,
+    "Needle shank",0,.908,0,24);
+  cylinder(needle,.014,.011,.345,steel,
+    "Needle blade",0,.225,0,20);
+  cylinder(needle,.009,.005,.035,steel,
+    "Needle eye neck",0,.043,0,16);
   const eyeRing=torus(needle,.025,.009,steel,
     "Actual needle eye rim",0,0,0);
   eyeRing.rotation.set(0,0,Math.PI/2);
@@ -236,8 +261,9 @@ export function buildSewingMachine(T, M = {}) {
   needle.userData.eyeLocal=new T.Vector3(0,0,0);
   needle.userData.tipLocal=new T.Vector3(0,-.16,0);
   group.add(needle);
-  rod(mechanism,[-.85,2.48,0],[-.85,1.93,0],
-    .082,steel,"Needle bar upper guide");
+  const guideProfile=[[.036,-.275],[.069,-.275],[.082,-.24],[.082,.275],[.036,.275],[.036,-.275]];
+  mesh(mechanism,new T.LatheGeometry(guideProfile.map(p=>new T.Vector2(...p)),32),
+    steel,"Needle bar upper guide",N.x,2.205,N.z);
 
   // Presser-foot shank, fork, sole and lifted toe.
   rod(presser,[-.61,2.35,.12],[-.61,1.19,.12],
@@ -400,8 +426,6 @@ export function buildSewingMachine(T, M = {}) {
   clothBottom.color.multiplyScalar(.73);
   if(typeof document!=='undefined'){const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');ctx.fillStyle='#708a80';ctx.fillRect(0,0,128,128);for(let i=0;i<128;i+=3){ctx.strokeStyle=i%2?'#789389':'#577166';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,128);ctx.moveTo(0,i);ctx.lineTo(128,i);ctx.stroke();}const weave=new T.CanvasTexture(canvas);weave.wrapS=weave.wrapT=T.RepeatWrapping;weave.repeat.set(2.2,4.4);weave.colorSpace=T.SRGBColorSpace;clothTop.map=weave;clothTop.bumpMap=weave;clothTop.bumpScale=.006;clothBottom.map=weave;}
   clothTop.color.setHex(0x9caaa5);clothBottom.color.setHex(0x667c73);clothTop.roughness=.98;clothTop.bumpScale=.012;
-  clothTop.transparent=true;
-  clothBottom.transparent=true;
   const topSheet=mesh(fabric,new T.BoxGeometry(1.3,.030,4.4),clothTop,"Upper fabric layer",0,.015,0);
   const bottomSheet=mesh(fabric,new T.BoxGeometry(1.3,.030,4.4),clothBottom,"Lower fabric layer",0,-.015,0);
 

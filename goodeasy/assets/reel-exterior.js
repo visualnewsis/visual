@@ -1,11 +1,11 @@
 // Exterior surfaces only. All motion anchors remain owned by reel-hero.js.
 export function buildReelExterior(T) {
  const materials={
-  graphite:new T.MeshStandardMaterial({color:0x23282d,metalness:.30,roughness:.52}),
+  graphite:new T.MeshStandardMaterial({color:0x29464e,metalness:.58,roughness:.34}),
   dark:new T.MeshStandardMaterial({color:0x151b20,metalness:.24,roughness:.57}),
   aluminium:new T.MeshStandardMaterial({color:0xc6cdd0,metalness:.88,roughness:.28}),
-  gunmetal:new T.MeshStandardMaterial({color:0x68757c,metalness:.82,roughness:.36}),
-  gold:new T.MeshStandardMaterial({color:0x9d7a2f,metalness:.92,roughness:.30}),
+  gunmetal:new T.MeshStandardMaterial({color:0x7999a0,metalness:.84,roughness:.27}),
+  gold:new T.MeshStandardMaterial({color:0xcf9d51,metalness:.9,roughness:.24}),
   rubber:new T.MeshStandardMaterial({color:0x15191b,metalness:.05,roughness:.88})
  };
  const M=materials,body=new T.Group(),spool=new T.Group(),rotor=new T.Group(),handle=new T.Group(),drag=new T.Group();

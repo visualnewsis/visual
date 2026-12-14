@@ -33,3 +33,34 @@ test('new exterior follows its mechanical groups and leaves the front drag cap f
  for(const [group,name] of [[m.parts.body,'body'],[m.parts.rotor,'rotor'],[m.parts.spool,'spool'],[m.parts.handle,'handle'],[m.parts.dragCap,'drag']])assert.ok(group.getObjectByName('Sculpted reel '+name+' exterior'));
  for(const payout of [0,.15,.7]){m.update({turns:.3,payout});m.group.updateMatrixWorld(true);const q=m.parts.dragCap.getWorldQuaternion(new T.Quaternion());assert.ok(q.angleTo(new T.Quaternion())<1e-6);}
 });
+
+test('closed line and open payout clear the actual roller, rotor arm, bail and spool',()=>{
+ const m=buildReel(),surfaces=[];
+ for(const part of [m.parts.rotor,m.parts.spool.getObjectByName('Sculpted reel spool exterior')]){
+  part.traverse(object=>{
+   if(!object.isMesh)return;
+   object.material.side=T.DoubleSide;
+   surfaces.push(object);
+  });
+ }
+ const {line,windingLine,rollerWrap,freeLine}=m.parts;
+ for(const radius of [15,22,26])for(let i=0;i<=25;i++){
+  for(const bailProgress of [0,.50,.55,.75,1]){
+   m.update({turns:i*.16,ratio:5.2,radius,bailProgress,freePayout:i*.12});
+   m.group.updateMatrixWorld(true);
+   for(const route of [line,windingLine,rollerWrap,freeLine]){
+    if(!route.visible)continue;
+    const points=route.geometry.attributes.position;
+    const end=route===windingLine?2:points.count;
+    for(let j=1;j<end;j++){
+     const start=new T.Vector3().fromBufferAttribute(points,j-1);
+     const delta=new T.Vector3().fromBufferAttribute(points,j).sub(start);
+     const length=delta.length();
+     const ray=new T.Raycaster(start,delta.normalize(),.00003,length-.00003);
+     const hit=ray.intersectObjects(surfaces,false)[0];
+     assert.ok(!hit,`${route.name} crosses ${hit?.object.name||'a bail surface'} at ${i}, bail ${bailProgress}`);
+    }
+   }
+  }
+ }
+});

@@ -64,10 +64,47 @@ test('upper lead leaves physical clearance around the moving needle and needle-b
   const path=threadPath(state),lead=path.slice(0,path.findIndex(p=>p[0]===-.85&&p[1]===state.eyeY&&p[2]===0)+1);
   const curve=new T.CatmullRomCurve3(lead.map(p=>new T.Vector3(...p)),false,'centripetal');
   for(const p of curve.getPoints(600))for(const name of ['Needle shank','Needle blade','Needle bar upper guide']){
-   const object=m.group.getObjectByName(name),local=object.worldToLocal(p.clone()),g=object.geometry.parameters;
-   const radial=Math.hypot(local.x,local.z)-g.radiusTop,vertical=Math.abs(local.y)-g.height/2;
+   const object=m.group.getObjectByName(name),local=object.worldToLocal(p.clone());
+   if(!object.geometry.boundingBox)object.geometry.computeBoundingBox();
+   const bounds=object.geometry.boundingBox;
+   const radial=Math.hypot(local.x,local.z)-bounds.max.x,vertical=Math.max(bounds.min.y-local.y,local.y-bounds.max.y);
    const distance=Math.hypot(Math.max(radial,0),Math.max(vertical,0))+Math.min(Math.max(radial,vertical),0);
    assert.ok(distance>.012,name+' intersects upper thread at '+state.phase);
+  }
+ }
+});
+
+test('the needle and both threads pass through the plate and hollow bed',()=>{
+ const m=buildSewingMachine(T,{});
+ const plate=m.group.getObjectByName('Perforated needle plate');
+ const bed=m.group.getObjectByName('Recessed machine bed');
+ const andBelow=[plate,bed,m.group.getObjectByName('Bed inset around the hook cavity'),
+  m.group.getObjectByName('Lower hook housing'),m.group.getObjectByName('Bobbin access slide plate')];
+ for(const frame of andBelow){
+  // A downward ray may see the housing floor, but no obstruction above it.
+  const ray=new T.Raycaster(new T.Vector3(-.85,1.13,0),new T.Vector3(0,-1,0),0,.53);
+  m.group.updateMatrixWorld(true);
+  assert.equal(ray.intersectObject(frame).length,0,frame.name);
+ }
+ const openingBounds=object=>new T.Box2().setFromPoints(object.geometry.parameters.shapes.holes[0].getPoints());
+ const needleHole=openingBounds(plate),bedHole=openingBounds(bed);
+ const point=new T.Vector2();
+ const position=new T.Vector3();
+ const movingNames=['Needle shank','Needle blade','Actual needle eye rim','Needle point',
+  'Continuous upper thread','Continuous bobbin thread'];
+ for(const stitches of [[],[2,5]])for(let sample=0;sample<=160;sample++){
+  const state=cycleAt(sample/161,5);
+  m.update({...state,stitches,travel:stitches.length?7:0});
+  m.group.updateMatrixWorld(true);
+  for(const name of movingNames){
+   const mesh=m.group.getObjectByName(name),vertices=mesh.geometry.attributes.position;
+   for(let i=0;i<vertices.count;i++){
+    position.fromBufferAttribute(vertices,i).applyMatrix4(mesh.matrixWorld);
+    point.set(position.x,position.z);
+    if(position.y>1.022&&position.y<1.05)assert.ok(needleHole.containsPoint(point),name+' touches steel plate');
+    if(position.y>.414&&position.y<1.019)assert.ok(bedHole.containsPoint(point),name+' enters the shell');
+    if(name==='Needle shank')assert.ok(position.y>1.11,'thick shank stays above the fabric');
+   }
   }
  }
 });

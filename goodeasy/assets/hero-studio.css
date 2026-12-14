@@ -1,0 +1,103 @@
+body[data-experiment="watch"] #play {
+  --hero-ink: #f6eddb;
+  --hero-copy: #c2cbd9;
+  --hero-accent: #f4d29b;
+  --hero-glow: #506b9a;
+  --hero-bounce: #8d583c;
+  --hero-dark: #0c121d;
+}
+body[data-experiment="fishing-reel"] #play {
+  --hero-ink: #eaf8f3;
+  --hero-copy: #bdd7d8;
+  --hero-accent: #8ee5d7;
+  --hero-glow: #2f777c;
+  --hero-bounce: #2d5768;
+  --hero-dark: #091b24;
+}
+body[data-experiment="sewing-machine"] #play {
+  --hero-ink: #fff2dd;
+  --hero-copy: #cbdad0;
+  --hero-accent: #dbd19c;
+  --hero-glow: #528078;
+  --hero-bounce: #997150;
+  --hero-dark: #10211e;
+}
+body[data-experiment="espresso-machine"] #play {
+  --hero-ink: #fff0dd;
+  --hero-copy: #e3cbbd;
+  --hero-accent: #ffcb98;
+  --hero-glow: #8e5444;
+  --hero-bounce: #ab6d43;
+  --hero-dark: #231516;
+}
+
+body[data-experiment] #play {
+  background:
+    radial-gradient(ellipse at 77% 49%, color-mix(in srgb, var(--hero-bounce) 64%, transparent), transparent 36%),
+    radial-gradient(ellipse at 73% 13%, color-mix(in srgb, var(--hero-glow) 71%, transparent), transparent 52%),
+    linear-gradient(152deg, var(--hero-dark), #0c1114 71%);
+}
+#play :is(.stage, .hero-stage) {
+  background: transparent;
+}
+#play :is(.intro, .invitation) h1 {
+  color: var(--hero-ink);
+  text-wrap: balance;
+  text-shadow: 0 4px 28px #04080b9c;
+}
+#play .intro :is(.eyebrow, .kicker) { color: var(--hero-accent); }
+#play .intro > p:not(.eyebrow):not(.kicker) { color: var(--hero-copy); }
+#play :is(#action, #one) {
+  background: var(--hero-accent);
+  border-color: var(--hero-accent);
+  color: #11191a;
+  font-weight: 700;
+  box-shadow: 0 7px 25px color-mix(in srgb, var(--hero-accent) 14%, transparent);
+}
+#play :is(#action, #one):hover { filter: brightness(1.1); }
+
+@media (min-width: 1000px) {
+  body:is(.has-3d,.gd-hero-layout)[data-experiment="watch"] #play > .intro {
+    top: 118px;
+    max-width: min(36vw, 460px);
+    left: 4vw;
+  }
+  body[data-experiment="watch"] #play .intro > p:last-child { max-width: 32ch; }
+  body:is(.has-3d,.gd-hero-layout)[data-experiment="fishing-reel"] #play > .stage {
+    height: clamp(475px, 61dvh, 600px);
+  }
+  body:is(.has-3d,.gd-hero-layout)[data-experiment="espresso-machine"] #play > .stage {
+    height: clamp(455px, 59dvh, 575px);
+  }
+  body:is(.has-3d,.gd-hero-layout)[data-experiment="espresso-machine"] #play > .intro {
+    top: 83px;
+    max-width: 410px;
+  }
+  body[data-experiment="espresso-machine"] #play > .intro h1 { font-size: clamp(43px,4.2vw,63px); }
+  body[data-experiment="espresso-machine"] #play .object-caption {
+    width: max-content;
+    max-width: 42%;
+    background: #1a1215a6;
+    color: var(--hero-copy);
+  }
+}
+
+@media (max-width: 700px) {
+  body[data-experiment] #play {
+    background:
+      radial-gradient(ellipse at 67% 37%, color-mix(in srgb, var(--hero-bounce) 35%, transparent), transparent 41%),
+      radial-gradient(ellipse at 55% 24%, color-mix(in srgb, var(--hero-glow) 66%, transparent), transparent 55%),
+      linear-gradient(var(--hero-dark), #0c1114 76%);
+  }
+  body[data-experiment] #play :is(.intro, .invitation) h1 { text-wrap: pretty; }
+}
+
+body[data-experiment="sewing-machine"] #play .hero-note {
+  margin: 10px 0 0;
+  min-height: 1.85em;
+}
+@media (max-width: 600px) {
+  body[data-experiment="sewing-machine"] #play .invitation h1 { margin-block: 14px; }
+  body[data-experiment="sewing-machine"] #play .hero-stage { height: clamp(342px, 49dvh, 400px); }
+  body[data-experiment="sewing-machine"] #play .hero-stage .model-note { bottom: 104px; }
+}

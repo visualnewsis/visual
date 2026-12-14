@@ -15,7 +15,24 @@ test('opaque shutter covers closed sensor and opens a real gap',()=>{const m=bui
 test('camera lens barrel extends outside body and recorded shutter has distinct phases',()=>{const m=buildCamera();m.update({aperture:2.8,shutterPhase:0},false);m.group.updateMatrixWorld(true);const barrel=m.parts.lens.children.find(o=>o.geometry?.type==='LatheGeometry');assert.ok(new T.Box3().setFromObject(barrel).max.z>2.6);m.update({shutterPhase:.48},true);const first=m.group.getObjectByName('First opening curtain');assert.ok(first.position.y>1);});
 test('cup is empty at zero and full coffee volume stays below porcelain rim',()=>{const m=createCoffeeCup(),liquid=m.group.getObjectByName('coffee volume');assert.equal(liquid.visible,false);for(const f of [.1,.5,1]){m.setFill(f);m.group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(liquid);assert.ok(b.max.y<1.1);assert.ok(b.min.y>.16);assert.ok(b.max.x<.5);}m.setFill(0);assert.equal(liquid.visible,false);});
 test('equal grinds share flow and finer grind increases particle count while reducing size',()=>{const m=buildCoffeeComparison(),s={...m.defaults,grind:30,time:10};m.update(s);assert.deepEqual(s.comparison,[100,100]);s.grind=80;m.update(s);assert.ok(s.comparison[1]<s.comparison[0]);const all=[];m.group.traverse(o=>{if(o.isInstancedMesh&&o.name==='irregular coffee particles')all.push(o);});assert.ok(all[1].count>all[0].count);assert.ok(all[1].userData.grainRadius<all[0].userData.grainRadius);const before=[...s.comparison];s.channel=1;m.update(s);assert.deepEqual(s.comparison,before);});
-test('reel cutaway keeps shaft, drive and roller-connected line consistent',()=>{const m=buildReel();for(const turns of [0,.13,.5,.8]){m.update({turns,rotor:turns*5.2},true);m.group.updateMatrixWorld(true);assert.equal(m.parts.body.visible,false);assert.equal(m.group.getObjectByName('Fixed spool shaft').visible,true);const line=m.group.getObjectByName('Line connected to roller'),p=new T.Vector3().fromBufferAttribute(line.geometry.attributes.position,0),expected=m.parts.rollerLocal.clone().applyMatrix4(m.parts.rotor.matrixWorld);assert.ok(p.distanceTo(expected)<1e-6);const pin=m.group.getObjectByName('Rotor pinion'),normal=new T.Vector3(0,1,0).transformDirection(pin.matrixWorld);assert.ok(Math.abs(Math.abs(normal.x)-1)<1e-10);assert.equal(m.group.getObjectByName('Main drive gear').rotation.y,-turns*Math.PI*2);}});
+test('reel cutaway keeps shaft, drive and roller-connected line consistent',()=>{
+ const m=buildReel();
+ for(const turns of [0,.13,.5,.8]){
+  m.update({turns,rotor:turns*5.2},true);
+  m.group.updateMatrixWorld(true);
+  assert.equal(m.parts.body.visible,false);
+  assert.equal(m.parts.shaft.visible,true);
+  const point=new T.Vector3().fromBufferAttribute(m.parts.line.geometry.attributes.position,0);
+  const groove=new T.Vector3().fromBufferAttribute(m.parts.rollerWrap.geometry.attributes.position,0);
+  assert.ok(point.distanceTo(groove)<1e-6);
+  m.parts.roller.worldToLocal(point);
+  assert.ok(Math.abs(point.z)<1e-6);
+  assert.ok(Math.abs(Math.hypot(point.x,point.y)-.064)<1e-6);
+  const normal=new T.Vector3(0,1,0).transformDirection(m.parts.pinion.matrixWorld);
+  assert.ok(Math.abs(Math.abs(normal.x)-1)<1e-10);
+  assert.equal(m.parts.drive.rotation.y,-turns*Math.PI*2);
+ }
+});
 test('watch crown, tube and winding stem share the radial three o’clock axis',()=>{
  const m=buildWatch(),spin=m.group.getObjectByName('Crown spindle');
  const tube=m.group.getObjectByName('crown-case-tube'),stem=m.group.getObjectByName('Continuous crown stem');

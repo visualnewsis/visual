@@ -13,7 +13,32 @@ test('single click turns continuously through complete handle revolution and 5.2
 test('pull above drag releases line through spool without moving handle or rotor',()=>{const b=bench({pull:85});b.api.pull();for(let i=0;i<20;i++)b.api.tick(1/60);assert.ok(b.state.payout>0);assert.equal(b.state.turns,0);assert.equal(b.state.rotor,0);b.finish();close(b.state.distance,20.35);assert.ok(b.state.slipping);const weak=bench({pull:35});weak.api.pull();weak.finish();assert.equal(weak.state.payout,0);assert.equal(weak.state.distance,20);});
 test('open bail pays out without spool rotation, and winding closes bail before recovery',()=>{const b=bench({bailOpen:true,bailProgress:1,pull:85});b.api.pull();b.finish();assert.equal(b.state.payout,0);assert.ok(b.state.freePayout>0);close(b.state.distance,20.55);const old=b.samples.length;b.api.turn();for(let i=0;i<10;i++)b.api.tick(1/60);assert.equal(b.state.turns,0);assert.ok(b.state.bailProgress<1&&b.state.bailProgress>0);b.finish();assert.equal(b.state.bailOpen,false);close(b.state.bailProgress,0);close(b.state.turns,1);for(const s of b.samples.slice(old))if(s.turns>0)assert.equal(s.bailProgress,0);});
 test('pause and reset discard queued actions without replacing current experiment state',()=>{const b=bench();b.api.turn();b.api.turn();for(let i=0;i<20;i++)b.api.tick(1/60);const before={...b.state};b.api.pause();b.finish();close(b.state.turns,before.turns);close(b.state.distance,before.distance);b.api.reset();close(b.state.turns,before.turns);});
-test('closed bail line clears both spool flanges through full oscillation and all taught radii',()=>{const m=buildReel();for(const radius of [15,22,26])for(let i=0;i<=80;i++){const turns=i/20;m.update({turns,ratio:5.2,radius,payout:0},false);m.group.updateMatrixWorld(true);const line=m.parts.line.geometry.attributes.position,A=new T.Vector3().fromBufferAttribute(line,0),B=new T.Vector3().fromBufferAttribute(line,1),R=.83;for(const offset of [-.35,.35]){const x=m.parts.spool.position.x+offset,t=(x-A.x)/(B.x-A.x);if(t>=0&&t<=1){const p=A.clone().lerp(B,t);assert.ok(Math.hypot(p.y-1.8,p.z)>R+.01,'incoming line clears spool lip');}}const winding=m.parts.windingLine.geometry.attributes.position;const p0=new T.Vector3().fromBufferAttribute(winding,0);assert.ok(p0.distanceTo(m.parts.roller.getWorldPosition(new T.Vector3()))<1e-6);for(const offset of [-.35,.35]){const C=new T.Vector3().fromBufferAttribute(winding,1),x=m.parts.spool.position.x+offset,t=(x-A.x)/(C.x-A.x);if(t>=0&&t<=1){const p=A.clone().lerp(C,t);assert.ok(Math.hypot(p.y-1.8,p.z)>R,'winding lead clears spool lip');}}}});
+test('closed bail leads meet the roller groove and clear the spool flanges',()=>{
+ const m=buildReel();
+ for(const radius of [15,22,26])for(let i=0;i<=80;i++){
+  m.update({turns:i/20,ratio:5.2,radius,payout:0});
+  m.group.updateMatrixWorld(true);
+  const point=(line,vertex)=>new T.Vector3().fromBufferAttribute(line.geometry.attributes.position,vertex);
+  const {line,windingLine,rollerWrap,roller,spool}=m.parts;
+  const incoming=point(line,0),winding=point(windingLine,0);
+  assert.ok(incoming.distanceTo(point(rollerWrap,0))<1e-6);
+  assert.ok(winding.distanceTo(point(rollerWrap,rollerWrap.geometry.attributes.position.count-1))<1e-6);
+  for(const end of [incoming,winding]){
+   const local=roller.worldToLocal(end.clone());
+   close(local.z,0,1e-5);
+   close(Math.hypot(local.x,local.y),.064,1e-5);
+  }
+  for(const [start,end] of [[incoming,point(line,1)],[winding,point(windingLine,1)]]){
+   for(const offset of [-.35,.35]){
+    const t=(spool.position.x+offset-start.x)/(end.x-start.x);
+    if(t>=0&&t<=1){
+     const pointOnLead=start.clone().lerp(end,t);
+     assert.ok(Math.hypot(pointOnLead.y-1.8,pointOnLead.z)>.83,'lead clears spool lip');
+    }
+   }
+  }
+ }
+});
 test('line pack stays circular and grounded under every selected radius',()=>{const m=buildReel();for(const radius of [15,22,26]){m.update({radius});m.group.updateMatrixWorld(true);const coil=m.parts.coils[10],p=coil.geometry.attributes.position,points=[];for(let i=0;i<p.count;i++)points.push(new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(coil.matrixWorld));const ys=points.map(v=>v.y-1.8),zs=points.map(v=>v.z),ry=(Math.max(...ys)-Math.min(...ys))/2,rz=(Math.max(...zs)-Math.min(...zs))/2;close(ry,rz,.0001);assert.ok(ry>.39&&ry<.83);}});
 test('drag cap stays fixed while spool itself slips',()=>{const m=buildReel();for(const payout of [0,.13,.5,1.4]){m.update({turns:.3,payout});m.group.updateMatrixWorld(true);const q=m.parts.dragCap.getWorldQuaternion(new T.Quaternion()),e=new T.Euler().setFromQuaternion(q);close(e.x,0);close(m.parts.spool.rotation.x,-payout*Math.PI*2);}});
 test('study single-turn button animates rather than jumping to endpoint',()=>{const m=buildReelRetrieve(),s={...m.defaults,running:false};m.action('turn',s);assert.equal(s.turns,0);assert.equal(s.running,true);m.advance(s,.05);assert.ok(s.turns>0&&s.turns<1);for(let i=0;i<100;i++)if(s.running)m.advance(s,.05);close(s.turns,1);assert.equal(s.running,false);});
