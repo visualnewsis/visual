@@ -1,5 +1,5 @@
 import {stabilizeStage} from './stable-stage.js?v=20261027-detail1';
-import {T,materials,makeStage} from './quality-kit.js?v=20261109-loading3';
+import {T,materials,makeStage} from './quality-kit.js?v=20261214-first-frame1';
 const kind=document.body.dataset.music||document.body.dataset.experiment;if(!kind)throw Error('Missing experiment');
 const musical=!!document.body.dataset.music,host=musical?(kind==='guitar'?document.querySelector('.string-bench'):document.getElementById('bow-pad')):document.querySelector('.stage');
 const canvas=document.createElement('canvas');canvas.className='quality-canvas';canvas.setAttribute('aria-label',`${document.body.dataset.name||kind} 3D 조작 모형`);canvas.setAttribute('role','img');

@@ -24,12 +24,15 @@
   function panel(host) {
     if (hosts.has(host)) return hosts.get(host);
     host.classList.add('gd-load-host');
-    const el = document.createElement('div');
-    el.className = 'gd-load-panel';
-    el.setAttribute('role', 'status');
-    el.setAttribute('aria-live', 'polite');
-    el.innerHTML = '<span class="gd-load-dot" aria-hidden="true"></span><strong>3D 모형을 준비하고 있습니다</strong><p>조작은 준비되는 대로 바로 이어집니다.</p><button type="button" hidden>다시 불러오기</button>';
-    host.append(el);
+    let el = host.querySelector(':scope > .gd-load-panel');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'gd-load-panel';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<span class="gd-load-dot" aria-hidden="true"></span><strong>3D 모형을 준비하고 있습니다</strong><p>불러오기가 끝나면 모형이 바로 표시됩니다.</p><button type="button" hidden>다시 불러오기</button>';
+      host.append(el);
+    }
     const item = {host, el, timer: 0};
     hosts.set(host, item);
     el.querySelector('button').onclick = () => location.reload();
@@ -73,9 +76,11 @@
     script.replaceWith(active);
   }
   function start() {
-    if (document.querySelector('script[src*="quality-stage.js"]')) document.body.classList.add('gd-rendering');
+    if (!document.body.classList.contains('gd-hero-layout') && document.querySelector('script[src*="quality-stage.js"]')) document.body.classList.add('gd-rendering');
     document.querySelectorAll('#play .stage,.string-bench,#bow-pad,.hero-stage,.mechanism-preview,.scene-wrap,.projector-preview').forEach(panel);
     if (earlyModuleError) for (const {host} of hosts.values()) fail(host, new Error('module network'));
+  }
+  function startLazy() {
     const lazy = new IntersectionObserver(entries => {
       for (const entry of entries) if (entry.isIntersecting) {
         for (const script of document.querySelectorAll('script[data-gd-src]')) {
@@ -101,5 +106,11 @@
     const item = hosts.get(event.target.closest('.gd-load-host'));
     if (item) {item.el.querySelector('strong').textContent = '3D 모형을 다시 준비하고 있습니다'; item.host.classList.remove('gd-load-failed');}
   }, true);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once: true}); else start();
+  if (document.readyState === 'loading') {
+    document.addEventListener('readystatechange', start, {once: true});
+    document.addEventListener('DOMContentLoaded', startLazy, {once: true});
+  } else {
+    start();
+    startLazy();
+  }
 })();

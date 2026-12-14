@@ -1,6 +1,8 @@
 import {clamp,reelStep,reelPull,observationRecord,exposure,wind,watchStep,filmStep,switchState,coffeeFlow} from './model.js?v=20261026-release3';
 const $=id=>document.getElementById(id),kind=document.body.dataset.experiment;
 const base={turns:0,rotor:0,distance:20,drag:50,pull:35,payout:0,slipping:false,aperture:2.8,shutter:250,shots:0,photo:null,reserve:0,elapsed:0,frames:0,frame:0,text:'',key:'A',travel:0,locked:false,brewing:false,volume:0,grind:50,pressure:9};
+const instrument=$('instrument');
+const useLegacyHero=!instrument.closest('[data-gd-first-frame]');
 let fromLanding=false;
 let state={...base},record=null,step=0,animation=0,last=0,visible=true,frameTime=0;
 let reelExperience=null,watchExperience=null,espressoExperience=null,projectorExperience=null;
@@ -23,7 +25,8 @@ let audio;
 function clickSound(f=160){try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain(),now=audio.currentTime;o.type='triangle';o.frequency.setValueAtTime(f,now);g.gain.setValueAtTime(.025,now);g.gain.exponentialRampToValueAtTime(.0001,now+.06);o.connect(g).connect(audio.destination);o.start();o.stop(now+.07);}catch{}}
 function say(text){$('feedback').textContent=text;}
 function render(){
- if(!document.body.classList.contains('has-3d'))$('instrument').innerHTML=scene(state);window.GoodeasyRenderState={...state};window.dispatchEvent(new CustomEvent('goodeasy:state',{detail:{...state}}));
+ if(useLegacyHero&&!document.body.classList.contains('has-3d'))instrument.innerHTML=scene(state);
+ window.GoodeasyRenderState={...state};window.dispatchEvent(new CustomEvent('goodeasy:state',{detail:{...state}}));
  if(kind==='fishing-reel')say(`${state.turns.toFixed(1)}바퀴 · 남은 줄 ${state.distance.toFixed(1)}m · ${state.slipping?'당기는 힘이 드랙 저항을 넘어 스풀이 돌며 줄이 풀립니다.':state.distance===0?'줄을 모두 감았습니다.':state.turns?'손잡이를 돌리면 로터가 줄을 감습니다.':'손잡이를 돌리거나 줄을 당겨보세요.'}`);
  if(kind==='watch')say(`태엽 잔량 ${Math.round(state.reserve)}% · ${state.reserve?'작동 중':'멈춤'} · 시연 시간 ${state.elapsed.toFixed(1)}초`);
  if(kind==='projector')say(`${state.frame+1} / 24 프레임 · 누적 ${Math.floor(state.frames)}장`);

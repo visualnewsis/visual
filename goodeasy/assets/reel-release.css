@@ -26,5 +26,5 @@ body[data-experiment="fishing-reel"] .reel-result{margin-left:4vw;margin-right:4
 body[data-experiment="fishing-reel"] .reel-pull-panel{margin-left:4vw;margin-right:4vw;width:calc(100% - 8vw)}
 body[data-experiment="fishing-reel"] .reel-speed{display:flex;align-items:center;gap:9px;min-width:0;font-size:11px}
 body[data-experiment="fishing-reel"] .reel-speed select{min-height:40px;padding:8px 12px;font-size:12px}
-@media(min-width:1000px){body.has-3d[data-experiment="fishing-reel"] #play>.stage{height:450px;min-height:450px}}
+@media(min-width:1000px){body:is(.has-3d,.gd-hero-layout)[data-experiment="fishing-reel"] #play>.stage{height:450px;min-height:450px}}
 @media(max-width:700px){body[data-experiment="fishing-reel"] .reel-live{margin-left:23px;margin-right:23px;width:calc(100% - 46px)}body[data-experiment="fishing-reel"] .reel-result{margin-left:23px;margin-right:23px}body[data-experiment="fishing-reel"] .reel-pull-panel{margin-left:23px;margin-right:23px;width:calc(100% - 46px)}body[data-experiment="fishing-reel"] .reel-speed{justify-content:center}body[data-experiment="fishing-reel"] .reel-speed select{min-width:80px}}
