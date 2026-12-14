@@ -32,3 +32,15 @@
 .gd-js body:has(#play [data-gd-first-frame]) {
   padding-top: calc(64px + env(safe-area-inset-top, 0px));
 }
+
+/* The fallback and global headers occupy the same fixed slot. */
+body.gd-stable-header {
+  padding-top: calc(64px + env(safe-area-inset-top, 0px));
+}
+body.gd-stable-header > header:not(.vnh-header) {
+  position: fixed;
+  inset: 0 0 auto;
+  height: calc(64px + env(safe-area-inset-top, 0px));
+  box-sizing: border-box;
+  z-index: 10;
+}

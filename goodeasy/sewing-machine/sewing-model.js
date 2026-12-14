@@ -1,11 +1,13 @@
-import {threadMechanismState} from './thread-path.js?v=20261030-thread-route1';
+import {stitchHolePositions,threadMechanismState} from './thread-path.js?v=20261214-alignment1';
+import {MM,NEEDLE_X,NEEDLE_Z} from './motion.js?v=20261029-release67';
+
+const FABRIC_START_Z=.8;
 
 export function buildSewingMachine(T, M = {}) {
   const group = new T.Group();
   group.name = "VISUAL NEWSIS / Sewing Machine";
-  const MM = 0.045;
   const PI2 = Math.PI * 2;
-  const N = new T.Vector3(-0.85, 0, 0);
+  const N = new T.Vector3(NEEDLE_X, 0, NEEDLE_Z);
   const H = new T.Vector3(-0.85, 0.66, -0.42);
   const mint = new T.MeshStandardMaterial({
     color: 0x00b4c9, roughness: 0.52
@@ -392,7 +394,7 @@ export function buildSewingMachine(T, M = {}) {
   mechanism.add(takeup);
 
   // Stitching scrap: two distinct fabric layers.
-  fabric.position.set(-.85,1.08,.8);
+  fabric.position.set(NEEDLE_X,1.08,FABRIC_START_Z);
   const clothTop=felt.clone();
   const clothBottom=felt.clone();
   clothBottom.color.multiplyScalar(.73);
@@ -474,9 +476,9 @@ export function buildSewingMachine(T, M = {}) {
       const exists=Number.isFinite(length)&&length>0;
       const s=seamSegments[i];
       if(exists) {
-        const a=-.8+distance*MM;
+        const a=NEEDLE_Z-FABRIC_START_Z+distance*MM;
         distance+=length;
-        const b=-.8+distance*MM;
+        const b=NEEDLE_Z-FABRIC_START_Z+distance*MM;
         segment(s.top,[0,.031,a],[0,.031,b],true);
         segment(s.bottom,[0,-.031,a],[0,-.031,b],true);
         updateLock(lockLines[i].upper,[[0,.031,a],[-.012,.015,a],[-.012,-.010,a],[0,-.014,a],[.012,-.010,a],[.012,.015,a],[0,.031,a]],true);
@@ -520,8 +522,10 @@ export function buildSewingMachine(T, M = {}) {
     feed.position.z=Number.isFinite(state.feedZ)
       ? state.feedZ : progress*length*MM;
 
-    fabric.position.set(-.85,1.08,
-      .8-(travel+length*progress)*MM);
+    const seamState={...state,phase:p,length};
+    const {feedTravel}=stitchHolePositions(seamState);
+    fabric.position.set(NEEDLE_X,1.08,
+      FABRIC_START_Z-(travel+feedTravel)*MM);
     updateSeam(Array.isArray(state.stitches)?state.stitches:[]);
 
     // Finished case stays fixed; wound bobbin turns only on recovery.
@@ -559,7 +563,7 @@ export function buildSewingMachine(T, M = {}) {
     ));
 
     // A single continuous upper thread: no separate floating branch ends.
-    const threadState=threadMechanismState({...state,phase:p,eyeY,takeupY:takeup.position.y,length});
+    const threadState=threadMechanismState({...seamState,eyeY,takeupY:takeup.position.y});
     setPath(upper,threadState.upper);
     upperLoopA.visible=false;upperLoopB.visible=false;
     setPath(lower,threadState.lower);lockAnchor.position.fromArray(threadState.lock);

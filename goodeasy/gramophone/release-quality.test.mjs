@@ -72,14 +72,31 @@ test('gramophone platter and every coaxial output wheel share direction and disp
   assert.equal(m.parts.record.rotation.y,m.group.getObjectByName('Motor pinion 12 teeth').rotation.y);
   assert.equal(m.parts.record.rotation.y,m.group.getObjectByName('Platter governor wheel 18 teeth').rotation.y);}
 });
-test('completed sewing lock is at the previous pierced hole, never ahead beneath the needle',()=>{
+test('completed locks stay in the pierced cloth as the live threads reach the next hole',()=>{
  const m=buildSewingMachine(T,{});
- for(const phase of [0,.1,.19,.24,.5,.83]){const state={...cycleAt(phase,3),stitches:[2,3],travel:5};m.update(state);m.group.updateMatrixWorld(true);
-  const line=m.group.getObjectByName('Upper stitch loop 1'),p=new T.Vector3().fromBufferAttribute(line.geometry.attributes.position,0).applyMatrix4(line.matrixWorld);
-  const shared=threadMechanismState(state);assert.ok(Math.abs(p.z-shared.lock[2])<1e-7);assert.ok(p.z<-.1);
-  if(phase<.20)assert.ok(Math.abs(shared.upper[14][2]-shared.lock[2])<1e-8);
-  if(phase>=.20&&phase<.25)assert.equal(shared.upper.length,13);
+ const needle=m.anchors.needleTip;
+ const lockPoint=name=>{
+  const line=m.group.getObjectByName(name);
+  return new T.Vector3().fromBufferAttribute(line.geometry.attributes.position,0).applyMatrix4(line.matrixWorld);
+ };
+ for(const phase of [0,.1,.19,.24,.5,.83,.90,.94,.98]){
+  const state={...cycleAt(phase,5),stitches:[2,3],travel:5};
+  m.update(state);m.group.updateMatrixWorld(true);
+  const previous=lockPoint('Upper stitch loop 1');
+  const lowerPrevious=lockPoint('Lower stitch lock 1');
+  const shared=threadMechanismState(state);
+  const needleZ=needle.getWorldPosition(new T.Vector3()).z;
+  const newHoleZ=needleZ-state.feed*5*.045;
+  assert.ok(Math.abs(previous.z-(newHoleZ-3*.045))<1e-7);
+  assert.ok(Math.abs(previous.z-lowerPrevious.z)<1e-7);
+  if(phase<.5)assert.ok(Math.abs(shared.upper.at(-1)[2]-previous.z)<1e-7);
+  if(phase>=.24&&phase<.5)assert.deepEqual(shared.upper.at(-2),[-.85,1.11,needleZ]);
+  if(phase<=.83)assert.ok(Math.abs(shared.lock[2]-previous.z)<1e-7);
+  else if(phase>=.94)assert.ok(Math.abs(shared.lock[2]-newHoleZ)<1e-7);
+  else assert.ok(shared.lock[2]>previous.z&&shared.lock[2]<newHoleZ);
  }
+ m.update({...cycleAt(0,2),stitches:[2,3,5],travel:10});m.group.updateMatrixWorld(true);
+ assert.ok(Math.abs(lockPoint('Upper stitch loop 2').z+5*.045)<1e-7);
 });
 test('MX cam and rear support route through a real housing notch over the whole stroke',()=>{
  const m=buildMXSwitch(T,{}),ring=m.parts.upperHousing.children.find(o=>o.geometry.type==='ExtrudeGeometry');

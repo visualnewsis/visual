@@ -14,7 +14,7 @@ function pluckAt(e){if(kind!=='guitar'||!model.strings)return;const r=canvas.get
 async function boot(){
  let builder;
  if(kind==='projector'){builder=(await import('./projector-hero.js?v=20261108-projector2')).buildProjector;}
- else if(kind==='watch'){builder=(await import('./watch-hero.js?v=20261029-seconds1')).buildWatch;}
+ else if(kind==='watch'){builder=(await import('./watch-hero.js?v=20261214-alignment1')).buildWatch;}
  else if(kind==='fishing-reel'){builder=(await import('./reel-hero.js?v=20261028-craft7')).buildReel;({configureReelPresentation}=await import('./reel-presentation.js?v=20261028-craft7'));}
  else if(kind==='keyboard'){const {buildKeyboardHero}=await import('./models/keyboard-hero.js?v=20261030-craft-release1');builder=()=>buildKeyboardHero(T,materials);}
  else if(kind==='espresso-machine'){const {buildEspressoStudy}=await import('./quality-replacements.js?v=20261109-espresso5');builder=()=>buildEspressoStudy(T,materials);}
