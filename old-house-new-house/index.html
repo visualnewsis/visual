@@ -37,7 +37,7 @@
 .ves-brand h2,.ves-brand-logo{font-family:'Editshop Banner','Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',Arial,sans-serif!important}
 
 </style>
-  <link rel="stylesheet" href="story.css?v=20261212-sky">
+  <link rel="stylesheet" href="story.css?v=20261214-cover">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -68,6 +68,17 @@
   <script defer src="../assets/visual-header.js?v=20261202-new-content1" data-section="편집#" data-section-href="/editshop/" data-current="editshop" data-header-theme="light"></script>
   <script defer src="../assets/editshop-carousel.js?v=20261209-tray" data-current="old-house-new-house"></script>
   <script type="module" src="story.js?v=20261212-facade"></script>
+<style>
+.news-links{padding:clamp(48px,6vw,80px) max(22px,calc((100% - 860px)/2));background:#fff;color:#152323;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+.news-links h2{margin:0;color:#00796d;font:inherit;font-size:15px;font-weight:800;letter-spacing:-.02em}
+.news-links ol{list-style:none;margin:16px 0 0;padding:0;border-top:2px solid currentColor}
+.news-links li{border-bottom:1px solid #dde5e4}
+.news-links a{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:baseline;padding:16px 2px;color:inherit;text-decoration:none;font-size:clamp(16px,1.25vw,18px);line-height:1.55;font-weight:700;letter-spacing:-.025em}
+.news-links span{text-wrap:balance}
+.news-links time{font-size:13px;font-weight:700;color:#00796d;letter-spacing:0;font-variant-numeric:tabular-nums}
+.news-links a:is(:hover,:focus-visible) span{text-decoration:underline;text-underline-offset:4px;color:#00796d}
+@media(max-width:680px){.news-links a{grid-template-columns:1fr;gap:3px;padding:14px 0}}
+</style>
 </head>
 <body>
   <a class="skip-link" href="#title">기사로 바로 가기</a>
@@ -82,7 +93,7 @@
           <p class="cover-credit">기획·디렉터 = 안재현 기자</p>
           <blockquote class="presale-dialogue">
             <p>“왜 지각했어?”</p>
-            <p>“엘리베이터가 막혀서요. 집에서 나와 20분을 내려왔는데도 5층이더라고요.”</p>
+            <p>“엘리베이터가 막혀서요. 집에서 나온 지 20분 됐는데 아직 5층이더라고요.”</p>
           </blockquote>
           <div class="presale-actions">
             <a id="walk-to-site" href="#construction">철거부터 보기 <span aria-hidden="true">↓</span></a>
@@ -167,7 +178,16 @@
       </div>
     </article>
 
-    <section class="editshop-next" aria-label="다른 편집샵 기사"><a href="/editshop/">편집# 전체 시리즈 보기</a></section>
+    <section class="news-links" aria-labelledby="related-title">
+  <h2 id="related-title">뉴시스 관련기사</h2>
+  <ol>
+    <li><a href="https://www.newsis.com/view/NISX20261113_0003867380" target="_blank" rel="noopener"><time datetime="2026-11-13">2026.11.13</time><span>IPARK현산, 강변강서 재건축 수주 추진…'용산 벨트' 확장</span></a></li>
+    <li><a href="https://www.newsis.com/view/NISX20261102_0003851199" target="_blank" rel="noopener"><time datetime="2026-11-03">2026.11.03</time><span>로또라던 재건축, 어쩌다 '분담금 폭탄' 됐나</span></a></li>
+    <li><a href="https://www.newsis.com/view/NISX20261102_0003851369" target="_blank" rel="noopener"><time datetime="2026-11-02">2026.11.02</time><span>'민간 용적률 1.2배 상향' 추진…시장선 "임대주택 규제도 풀어야"</span></a></li>
+    <li><a href="https://www.newsis.com/view/NISX20260930_0003809317" target="_blank" rel="noopener"><time datetime="2026-10-01">2026.10.01</time><span>일반분양으로 사업비 메우기 어려워진 재건축…'비례율' 손질론 부상</span></a></li>
+  </ol>
+</section>
+<section class="editshop-next" aria-label="다른 편집샵 기사"><a href="/editshop/">편집# 전체 시리즈 보기</a></section>
     <aside class="ves-brand" aria-labelledby="ves-brand-title">
       <div class="ves-brand-inner">
         <div class="ves-brand-top"><span>VISUAL NEWSIS · 편집#</span><span>뉴스를 새롭게 읽는 방법</span></div>
