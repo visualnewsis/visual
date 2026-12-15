@@ -23,10 +23,10 @@
   <meta name="twitter:image" content="https://visual.newsis.com/goodeasy/assets/landing-piano.webp">
 
   <link rel="preload" as="image" href="assets/landing-piano.webp">
-  <link rel="stylesheet" href="assets/landing.css?v=20261214-cards1">
+  <link rel="stylesheet" href="assets/landing.css?v=20261215-piano-shortcuts">
   <link rel="stylesheet" href="../assets/visual-header.css?v=20261202-new-content1">
   <script defer src="../assets/visual-header.js?v=20261202-new-content1" data-current="goodeasy" data-section="굳이구지" data-section-href="./" data-header-theme="dark"></script>
-  <script defer src="assets/landing.js?v=20261028-guitar1"></script>
+  <script defer src="assets/landing.js?v=20261215-piano-shortcuts"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"안재현의 굳이구지","url":"https://visual.newsis.com/goodeasy/","inLanguage":"ko-KR","description":"건반과 셔터를 누르고, 줄을 튕기고, 릴과 태엽을 감고 한 땀을 박고 레코드를 듣고 키보드를 두드리고 필름을 넘기고 커피 한 잔을 내리며, 열 편의 사물 작동 원리를 살펴보는 인터랙티브 시리즈.","author":{"@type":"Person","name":"안재현"},"publisher":{"@type":"NewsMediaOrganization","name":"뉴시스","url":"https://www.newsis.com/"}}</script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-6BKMWE02W5"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-6BKMWE02W5');</script>
@@ -49,7 +49,7 @@
       <div class="playable">
         <div class="keyboard-label"><span>지금, 여기서 눌러보세요</span><span id="landing-note" aria-live="polite">C4 — E5</span></div>
         <div class="keybed" id="landing-keys" tabindex="-1" role="group" aria-label="직접 연주하는 피아노 건반. PC는 A S D F, 검은 건반은 W E T, 모바일은 터치하세요."></div>
-        <div class="keyboard-help"><span class="desktop-help">키보드 A S D F … 또는 클릭</span><span class="touch-help">터치로 연주 · 여러 음을 함께 눌러보세요</span><button id="mute" type="button" aria-pressed="false">소리 ON</button></div>
+        <div class="keyboard-help"><span class="desktop-help">키보드 A S D F … 또는 클릭</span><span class="touch-help">터치로 연주 · 여러 음을 함께 눌러보세요</span><div class="keyboard-options"><button id="piano-shortcuts" type="button" aria-pressed="true" aria-controls="landing-keys" hidden>키보드 단축키 <span id="piano-shortcut-state" aria-hidden="true">ON</span></button><button id="mute" type="button" aria-pressed="false">소리 ON</button></div></div>
         <p id="sound-status" role="status">스피커나 이어폰으로 들어보세요 · 합성음</p>
         <noscript><p>연주에는 JavaScript가 필요합니다. <a href="piano/">피아노 본편 보기 →</a></p></noscript>
       </div>

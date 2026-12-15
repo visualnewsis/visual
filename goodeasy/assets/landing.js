@@ -6,6 +6,12 @@
   if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){reveal(entry.target);observer.unobserve(entry.target);}}),{rootMargin:'160px'});artwork.forEach(el=>observer.observe(el));}else artwork.forEach(reveal);
   const bed=document.getElementById('landing-keys'),status=document.getElementById('sound-status');
   if(!bed)return;
+  const shortcutToggle=document.getElementById('piano-shortcuts');
+  const shortcutPreference='goodeasy:piano-shortcuts';
+  let shortcuts=true;
+  if(shortcutToggle){
+    try{shortcuts=localStorage.getItem(shortcutPreference)!=='off';}catch(_){}
+  }
   const pitches=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
   const codes=['KeyA','KeyW','KeyS','KeyE','KeyD','KeyF','KeyT','KeyG','KeyY','KeyH','KeyU','KeyJ','KeyK','KeyO','KeyL','KeyP','Semicolon'];
   const letters=['A','W','S','E','D','F','T','G','Y','H','U','J','K','O','L','P',';'];
@@ -36,8 +42,27 @@
   bed.addEventListener('pointerdown',e=>{const key=e.target.closest('.key');if(!key||e.button!==0)return;e.preventDefault();key.focus({preventScroll:true});bed.setPointerCapture(e.pointerId);pointers.add(e.pointerId);down(Number(key.dataset.midi),'pointer:'+e.pointerId);});
   bed.addEventListener('pointermove',e=>{const id='pointer:'+e.pointerId;if(!pointers.has(e.pointerId))return;const key=document.elementFromPoint(e.clientX,e.clientY)?.closest('.key');const midi=key&&bed.contains(key)?Number(key.dataset.midi):null;if(midi===inputs.get(id)?.midi)return;up(id);if(midi!==null)down(midi,id);});
   ['pointerup','pointercancel','lostpointercapture'].forEach(event=>bed.addEventListener(event,e=>{pointers.delete(e.pointerId);up('pointer:'+e.pointerId);}));
-  document.addEventListener('keydown',e=>{const i=codes.indexOf(e.code);if(i<0||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('a,input,select,textarea,button:not(.key),summary,[contenteditable=true]')||document.querySelector('.vnh-header[data-open="true"]'))return;if(!bed.getBoundingClientRect().height||bed.getBoundingClientRect().bottom<0)return;e.preventDefault();down(i+60,'key:'+e.code);});
+  document.addEventListener('keydown',e=>{const i=codes.indexOf(e.code);if(!shortcuts||i<0||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('a,input,select,textarea,button:not(.key),summary,[contenteditable=true]')||document.querySelector('.vnh-header[data-open="true"]'))return;if(!bed.getBoundingClientRect().height||bed.getBoundingClientRect().bottom<0)return;e.preventDefault();down(i+60,'key:'+e.code);});
   document.addEventListener('keyup',e=>up('key:'+e.code));
+  if(shortcutToggle){
+    const hint=document.querySelector('.desktop-help'), shortcutState=document.getElementById('piano-shortcut-state');
+    const syncShortcuts=()=>{
+      shortcutToggle.setAttribute('aria-pressed',String(shortcuts));
+      shortcutState.textContent=shortcuts?'ON':'OFF';
+      bed.dataset.shortcuts=shortcuts?'on':'off';
+      bed.setAttribute('aria-label',shortcuts?'직접 연주하는 피아노 건반. PC는 A S D F, 검은 건반은 W E T, 모바일은 터치하세요.':'직접 연주하는 피아노 건반. 클릭, 터치 또는 Enter와 스페이스바로 연주하세요.');
+      if(hint)hint.textContent=shortcuts?'키보드 A S D F … 또는 클릭':'클릭 또는 Enter·스페이스바로 연주';
+      keys.forEach((key,midi)=>key.setAttribute('aria-label',name(midi)+(shortcuts?' · '+letters[midi-60]:'')));
+    };
+    syncShortcuts();
+    shortcutToggle.hidden=false;
+    shortcutToggle.addEventListener('click',()=>{
+      shortcuts=!shortcuts;
+      if(!shortcuts)[...inputs.keys()].filter(id=>id.startsWith('key:')).forEach(up);
+      try{localStorage.setItem(shortcutPreference,shortcuts?'on':'off');}catch(_){}
+      syncShortcuts();
+    });
+  }
   function releaseAll(){pointers.clear();[...inputs.keys()].forEach(up);[...voices.keys()].forEach(end);}
   window.addEventListener('blur',releaseAll);window.addEventListener('pagehide',releaseAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll();});
   document.getElementById('mute').addEventListener('click',e=>{muted=!muted;e.currentTarget.setAttribute('aria-pressed',String(muted));e.currentTarget.textContent=muted?'소리 OFF':'소리 ON';if(master)master.gain.setTargetAtTime(muted?0:.32,context.currentTime,.015);status.textContent=muted?'소리가 꺼져 있습니다.':'건반을 누르면 소리가 납니다 · 합성음';});
