@@ -19,7 +19,7 @@ function loadScore(){
 const preload=loadScore().catch(()=>null);
 function setSound(on){
  sound=on;
- film.querySelector('.instruction').textContent=on?'알림을 누르면 소리가 납니다.':'알림을 눌러 시작하세요.';
+ $('sound-instruction').textContent=on?'누르면 소리가 납니다.':'눌러서 시작하세요.';
  $('sound').setAttribute('aria-pressed',String(on));
  $('volume').textContent=on?'소리 끄기':'소리 켜기';
  if(!on&&audio)setTimeout(()=>{if(!sound)audio.suspend().catch(()=>{})},80);

@@ -45,7 +45,7 @@
  document.documentElement.classList.add('story-loading');
  document.addEventListener('DOMContentLoaded',()=>document.documentElement.classList.remove('story-loading'));
 </script>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="story.css?v=30"><script defer src="story.js?v=30"></script>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="story.css?v=30"><script defer src="story.js?v=31"></script>
 <link rel="preload" as="font" type="font/woff2" href="PretendardVariable.woff2" crossorigin>
 <style>
 .news-links{padding:clamp(48px,6vw,80px) max(22px,calc((100% - 860px)/2));background:#fff;color:#152323;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
@@ -83,12 +83,12 @@
   <div class="script">
    <h1 tabindex="-1">전화번호·집 주소·<br>현관 비번까지 '공유'<br><em>당신은 누구신가요?<span class="echo-word" data-text="당신은 누구신가요?" aria-hidden="true"></span></em></h1>
    <div class="author">기획·디렉터 = 안재현 기자</div>
-   <button class="phone" data-next>
+   <button class="phone" data-next aria-describedby="notification-note">
     <span class="app" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 6h22v16H14l-7 5v-5H5Z" fill="white" stroke="white" stroke-width="2" stroke-linejoin="round"/><path d="M10 12h12m-12 5h7" stroke="currentColor" stroke-width="2"/></svg></span>
-    <span class="alert"><small>가상 알림 · 개인정보 유출 안내 <span>지금</span></small><strong>배송 정보에 공동현관 비밀번호를<br>적으셨다면 바꿔 주세요.</strong></span>
+    <span class="alert"><small>개인정보 유출 안내 <span>지금</span></small><strong>배송 정보에 공동현관 비밀번호를<br>적으셨다면 바꿔 주세요.</strong></span>
     <span class="chev" aria-hidden="true">›</span>
    </button>
-   <p class="instruction">알림을 누르면 소리가 납니다.</p>
+   <p class="instruction" id="notification-note">체험용 가상 알림입니다. <span id="sound-instruction">누르면 소리가 납니다.</span></p>
   </div>
  </div>
  <div class="scene" hidden>
