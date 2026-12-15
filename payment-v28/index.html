@@ -40,7 +40,12 @@
     }
   </script>
 
-<link rel="icon" href="data:,"><link rel="stylesheet" href="story.css?v=28c"><script defer src="story.js?v=28c"></script>
+<script>
+ // Block early anchor jumps while the deferred story script loads.
+ document.documentElement.classList.add('story-loading');
+ document.addEventListener('DOMContentLoaded',()=>document.documentElement.classList.remove('story-loading'));
+</script>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="story.css?v=29"><script defer src="story.js?v=29"></script>
 <link rel="preload" as="font" type="font/woff2" href="PretendardVariable.woff2" crossorigin>
 <style>
 .news-links{padding:clamp(48px,6vw,80px) max(22px,calc((100% - 860px)/2));background:#fff;color:#152323;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
@@ -73,7 +78,6 @@
   <button id="back" hidden aria-label="이전 장면"><span aria-hidden="true">←</span> 이전</button>
   <span class="stamp" id="location"><i></i> 편집# &nbsp; 개인정보 유출</span>
   <button id="sound" aria-pressed="true"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span> <span id="volume">소리 끄기</span></button>
-  <a class="skip" href="#report">기사 읽기 ↓</a>
  </div>
  <div class="scene opening">
   <div class="script">
@@ -174,7 +178,7 @@
     <p class="bodycopy" id="trace-note">지난해 다른 쇼핑몰에선 회원이 배송지에 적은 가족과 지인의 정보도 유출됐다. 개인정보위는 휴대전화 번호를 기준으로 비회원 수를 집계했다.</p>
     <a href="https://www.korea.kr/briefing/policyBriefingView.do?newsId=156766176" target="_blank" rel="noopener">개인정보보호위원회 조사 결과 ↗</a>
    </div>
-   <a class="go" href="#report">유출 대처법 읽기 <span>↓</span></a>
+   <a class="go" href="#report">기사 보러가기 <span aria-hidden="true">↓</span></a>
    <div class="actions"><button id="again" class="read">다시 보기</button><button id="wipe" class="read">기록 지우기</button><button id="restart" class="read" hidden>처음부터 다시</button></div>
    <p id="privacy-note">체험 기록은 이 기기에서만 쓰이며 페이지를 닫으면 사라집니다.</p>
   </div>
@@ -193,10 +197,10 @@
  <span><span class="local">체험 중 누른 곳과 드래그 경로를 기록합니다. &nbsp;</span> 가상 주문·문자·결제 &nbsp;·&nbsp; AI 생성 삽화</span></div>
  <div class="cut" aria-hidden="true"></div>
 </div>
-<section id="report">
+<section id="report" tabindex="-1" aria-labelledby="report-title">
  <div class="news">
   <div class="eyebrow">개인정보 유출 &nbsp; &nbsp; 2026.12.15</div>
-  <h2>받는 분, 엄마</h2>
+  <h2 id="report-title">받는 분, 엄마</h2>
   <p>귤 한 상자를 보내려고 주문서에 엄마 이름과 전화번호, 집 주소를 적었다. 배송 요청사항에 “문 앞에 놓아 주세요”라고 쓰고 나서 공동현관 비밀번호도 적을지 망설였다.</p>
   <p>엄마는 이 쇼핑몰에 가입한 적이 없다. 내 계정으로 로그인하면 배송지 목록에 엄마 집이 뜬다.</p>
  </div>

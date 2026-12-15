@@ -3,6 +3,12 @@
 *{box-sizing:border-box}
 html{scroll-padding-top:var(--top);background:#03090a}
 body{margin:0;color:#f6f7f1;font-family:Traces,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:break-word}
+/* Keep a short or zoomed scene scrollable without exposing the article. */
+html:is(.story-loading,.story-locked){overflow:hidden;overscroll-behavior-y:none}
+html:is(.story-loading,.story-locked) #story{max-height:calc(100vh - var(--top));max-height:calc(100dvh - var(--top));overflow-y:auto;overscroll-behavior-y:contain}
+html:is(.story-loading,.story-locked) #report,
+html:is(.story-loading,.story-locked) #story>:not(article){display:none!important}
+#report:focus{outline:none}
 article :is(h1,h2,h3,p,figure,blockquote){margin:0}
 article button,article summary{font:inherit;cursor:pointer;color:inherit}
 article button{background:none;border:0;padding:0}

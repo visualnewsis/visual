@@ -95,10 +95,15 @@ document.querySelectorAll('[data-notice]').forEach(button=>{
 notice.addEventListener('close',syncSound);
 noticeMode.onclick=()=>displayNotice(!$('notice-photo').hidden);
 notice.onclick=e=>{if(e.target===notice)notice.close()};
+function lockArticle(locked){
+ document.documentElement.classList.toggle('story-locked',locked);
+ $('story').scrollTop=0;
+}
 function enter(n,keepReading=false){
  cancelCountdown();
  autoReplay=n===6&&act===5;
  act=n;busy=false;
+ lockArticle(n!==7);
  film.dataset.act=act;
  film.classList.remove('flying','flash');
  scenes.forEach((el,i)=>{el.hidden=i!==act});
@@ -415,9 +420,8 @@ function paint(pos){
  light.style.setProperty('--rim',still?1:scrubbing?0:1-pulse);
  $('scrub').style.setProperty('--played',pos*100+'%');
 }
-const report=$('report'), scrub=$('scrub'), previousScene=$('previous-scene'), nextScene=$('next-scene');
+const scrub=$('scrub'), previousScene=$('previous-scene'), nextScene=$('next-scene');
 function endPlayback(keepReading=false){
- const top=report.getBoundingClientRect().top;
  cancelAnimationFrame(raf);resetShot();
  replaying=false;echo.hidden=true;film.classList.remove('replaying');
  scenes.forEach(s=>s.inert=false);
@@ -426,11 +430,6 @@ function endPlayback(keepReading=false){
  $('echo-choice').textContent='가상 주문 · '+(memo==='keep'?'그대로 주문':'비밀번호 빼고 주문');
  $('order-echo').hidden=false;
  enter(7,keepReading);
- // A taller result on short screens must not move the line being read.
- if(keepReading&&top<innerHeight){
-  const shift=report.getBoundingClientRect().top-top;
-  if(shift)window.scrollBy(0,shift);
- }
 }
 function animate(now){
  if(!replaying||dragging)return;
@@ -438,8 +437,7 @@ function animate(now){
  $('scrub').value=Math.round(pos*1000);
  paint(pos);
  if(pos===1){
-  const outside=report.getBoundingClientRect().top<innerHeight-1||!film.contains(document.activeElement);
-  return endPlayback(outside);
+  return endPlayback(!film.contains(document.activeElement));
  }
  raf=requestAnimationFrame(animate);
 }
@@ -471,6 +469,7 @@ function playback(){
  });
  if(!sequence.length)return;
  segment=-1;replaying=true;dragging=false;
+ lockArticle(true);
  film.classList.add('replaying');echo.hidden=false;
  scenes.forEach(s=>s.inert=true);
  configureReplay(0);
@@ -569,6 +568,6 @@ reduced.addEventListener('change',()=>{
  if(replaying)configureReplay(segment,echo.contains(document.activeElement));
  drawOnce();
 });
+lockArticle(true);
 resize();
-if(!location.hash||location.hash==='#payment')enter(4);
 })();
