@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1672" height="941" viewBox="0 0 1672 941">
+  <title>공동현관 인터폰 위 벽에 손으로 적은 가상의 출입번호 #9999</title>
+  <!-- Same coordinate space as gate.jpg. Pen marks on the wall above the intercom. -->
+  <g transform="translate(1335 141) rotate(-30) scale(.42 .47)" fill="none" stroke="#180907" stroke-linecap="round" stroke-linejoin="round" opacity=".83">
+    <path stroke-width="3.9" d="M13 1Q10 15 6 32M26 0L19 34M2 13L32 10M0 24Q13 23 31 20"/>
+    <path stroke-width="4.6" d="M57 8C55 -4 36 8 39 17C41 23 53 18 57 7Q61 -1 58 12L52 36"/>
+    <path stroke-width="4.3" d="M88 5C83 -3 68 5 70 15C71 22 85 16 88 6Q89 3 89 7Q87 19 81 34"/>
+    <path stroke-width="4.7" d="M117 7C109 -1 97 11 100 18C103 24 116 16 118 7Q119 3 119 8L114 35"/>
+    <path stroke-width="4.1" d="M150 6C145 -5 127 8 130 16C134 23 147 13 150 6Q152 1 151 7Q147 25 145 35"/>
+  </g>
+</svg>
