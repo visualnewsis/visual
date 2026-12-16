@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T19:42:26+00:00",
+  "updatedAt": "2026-12-16T09:18:27+00:00",
   "source": "VISUAL NEWSIS editshop landing page",
   "articles": [
     {
@@ -230,6 +230,16 @@
       "description": "학교마다 방학 날짜가 다르고, 동네마다 점심 먹을 곳이 다릅니다. 우리 아이 학교와 돌봄센터의 달력을 함께 펴봤습니다.",
       "image": "https://visual.newsis.com/lunch/assets/landing-card.jpg?v=tray-photo",
       "url": "https://visual.newsis.com/lunch/",
+      "profile": "center"
+    },
+    {
+      "id": "privacy-traces",
+      "issue": "편집#024",
+      "label": "개인정보 유출 / 공동현관 비밀번호 / 비회원",
+      "title": "현관 비번에 주민번호·의료정보까지? 해커들의 '쇼핑' 목록",
+      "description": "택배를 주문한 건 나인데, 엄마의 이름과 전화번호도 샐 수 있습니다. 가상 주문서로 배송지에 어떤 정보가 남는지 살펴봤습니다.",
+      "image": "https://visual.newsis.com/privacy-traces/gate.jpg",
+      "url": "https://visual.newsis.com/privacy-traces/",
       "profile": "center"
     }
   ]
