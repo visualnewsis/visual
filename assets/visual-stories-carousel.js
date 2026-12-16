@@ -36,7 +36,7 @@
     {"slug":"old-house-new-house","num":"031","meta":"재건축 · 일반분양 · 분담금","title":"초역세권 320층.<br>1층까지 단 20분","image":"/old-house-new-house/presale-hero.jpg","alt":"가상의 320층 아파트를 그린 분양 광고 이미지"},
     {"slug":"december-3","num":"032","meta":"12·3 비상계엄 · 첫 국민주권의 날","title":"대한민국 주권의 날","image":"/december-3/assets/thumbnail-360x240.jpg?v=photo","alt":"2024년 12월 3일 밤 서울 여의도 국회 정문 앞에 모인 시민들과 경찰"},
     {"slug":"lunch","num":"033","meta":"겨울방학 · 초등 돌봄 · 점심","title":"방학 첫날, 점심은 어디서 먹나요?","image":"/lunch/assets/landing-card.jpg?v=tray-photo","alt":"나무 식탁 위에 놓인 빈 식판"},
-    {"slug":"privacy-traces","num":"034","meta":"개인정보 유출 · 공동현관 비밀번호 · 비회원","title":"주민번호·현관 비번·의료정보까지?…해커들의 '쇼핑' 목록","image":"/privacy-traces/gate.jpg","alt":"비 내리는 밤 아파트 공동현관의 번호 입력기를 그린 삽화"}
+    {"slug":"privacy-traces","num":"034","meta":"개인정보 유출 · 공동현관 비밀번호 · 비회원","title":"<span style='display:block;container-type:inline-size'><span style='display:block;font-size:min(1em,9.8cqi)'>현관 비번·의료정보까지?<br>해커들의 '쇼핑' 목록</span></span>","image":"/privacy-traces/gate.jpg","alt":"비 내리는 밤 아파트 공동현관의 번호 입력기를 그린 삽화"}
 
   ];
   const mount=host=>{
