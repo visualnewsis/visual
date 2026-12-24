@@ -39,6 +39,7 @@ footer{bottom:max(9px,2vh,env(safe-area-inset-bottom));gap:20px;color:#e5eaf1;fo
 @media(max-width:720px){.episode-nav{top:max(6px,env(safe-area-inset-top));font-size:12px}footer{font-size:11px;bottom:max(7px,env(safe-area-inset-bottom))}#index{gap:3px}#index i{width:2px}#unit{width:78px}#return{font-size:12px}.heading{top:17%}.home .heading{top:18%}.reading{bottom:16%}#line{margin-top:9px}#extra{margin-top:6px}}
 @media(max-height:520px){.heading,.home .heading{top:11%}h1,.home h1{font-size:28px}#line{font-size:12px;margin-top:2px}.reading{bottom:12%}#metric{font-size:15px}#extra{font-size:11px;margin-top:2px}#index{display:none}}
 #hero{position:absolute;top:clamp(70px,9.5vh,145px);left:50%;width:min(87vw,53vh,620px);transform:translateX(-50%);text-align:center;color:#fff9e8;text-shadow:0 2px 12px #000a;pointer-events:none}
+@media(min-width:768px){#hero{top:clamp(18px,calc(6vh - 14px),84px)}}
 #hero .pre{margin-top:clamp(8px,1.9vh,30px);font-weight:500;font-size:clamp(15px,min(2.52vh,4.56vw),25px);letter-spacing:-.025em;color:#fff6e7}
 #hero .byline{margin:clamp(6px,1.3vh,16px) 0 0;font-size:clamp(12px,1.6vh,15px);font-weight:500;line-height:1.45;letter-spacing:.02em;color:#d0d6e0;text-shadow:0 1px 5px #030819,0 0 12px #030819}
 @media(max-height:540px){#hero .byline{margin-top:3px;font-size:11px}}
@@ -659,6 +660,7 @@ function compareMoon(phase,d,wide){
    g.restore()
  }
 }
+const rayStart=.14,rayEnd=.83
 function paint(position){
  const phase=position-india, detour=phase>0&&phase<1&&!flight
  const lunar=detour?smooth((phase-.02)/.16)*(1-smooth((phase-holdUntil-.025)/.198)):0
@@ -712,7 +714,7 @@ function paint(position){
     g.globalAlpha=1
  }
  // Show actual light-travel time where successive sizes are orders of magnitude apart.
- const travel=smooth((t-.14)/.19)*(1-smooth((t-.62)/.21))
+ const travel=smooth((t-rayStart)/.19)*(1-smooth((t-.62)/(rayEnd-.62)))
  if(travel>0){
     const ray=M*.385,secs=ray/k/299792458
     const [div,unit]=secs>=31557600?[31557600,'년']:secs>=86400?[86400,'일']:secs>=3600?[3600,'시간']:secs>=60?[60,'분']:[1,'초']
@@ -800,6 +802,15 @@ if(lunar>0){
  leftOpacity=moonPage?0:leftOpacity*visibility
  rightOpacity=moonPage?visibility*smooth((phase-.18)/.115)*(1-smooth((phase-holdUntil)/.10))*(1-closeup):rightOpacity*visibility
 }
+// The dashed ring is one light-year in radius. The gold ray changes length
+// with the camera, so its travel time must be the only scale caption in transit.
+const lightYear=j===last-1
+if(lightYear){
+ const ring=i===j ? 1-smooth((t-.025)/(rayStart-.025)) : smooth((t-rayEnd)/.13)
+ alpha=rightOpacity=ring
+}
+const hideRing=lightYear&&alpha===0
+if($('reading').inert!==hideRing)$('name').parentElement.inert=$('reading').inert=hideRing
 $('name').parentElement.style.opacity=alpha
 $('old').style.opacity=leftOpacity
 $('reading').style.opacity=rightOpacity
