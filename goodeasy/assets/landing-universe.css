@@ -1,0 +1,89 @@
+html{scroll-behavior:auto}
+.landing-universe{--navy:#0a1323;--gutter:4.5%;--header:calc(64px + env(safe-area-inset-top,0px))}
+.landing-universe a,.landing-universe button,.landing-universe summary{-webkit-tap-highlight-color:transparent}
+.landing-width,.world-inner{width:min(91%,1500px);margin-inline:auto}
+.world{--zoom-run:clamp(120px,16svh,165px);background:var(--navy)}
+.world.is-ready::after{content:"";display:block;height:var(--zoom-run)}
+.world-pin{top:var(--header);isolation:isolate;min-height:max(610px,calc(100svh - var(--header)));overflow:hidden}
+.world.is-ready .world-pin{position:sticky}
+.world-scene{position:absolute;inset:0 0 0 22%;z-index:-1;overflow:hidden}
+.zoom-view{position:absolute;inset:0;background:url(universe-house.webp) 63% 50%/cover no-repeat}
+.zoom-view canvas{width:100%;height:100%;display:block;visibility:hidden}
+.world.is-ready .zoom-view canvas{visibility:visible}
+.world-scene::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--navy),#0a1323c9 14%,#0a132329 35%,transparent 56%),linear-gradient(0deg,#0a1323 1%,#0a132300 29%);pointer-events:none}
+.world-inner{min-height:inherit;display:grid;align-items:center;position:relative;padding-block:30px 78px}
+.world-signature{position:absolute;top:29px;left:0;z-index:1}
+.world-copy{width:fit-content}
+.world-brand{font-size:clamp(17px,1.7vw,23px);font-weight:760;letter-spacing:-.05em;margin:0 0 15px;color:#ffe8c2}
+.world-signature .season{margin-left:.48em;color:#b9bcc2;font:inherit;letter-spacing:inherit;white-space:nowrap}
+.world h1{font-family:"Noto Serif KR","AppleMyungjo",serif;font-weight:500;font-size:clamp(68px,8.65vw,133px);line-height:1.05;letter-spacing:-.089em;color:#fff3df;margin:0}
+.world-lead{font-size:clamp(19px,2vw,27px);line-height:1.45;margin:22px 0 0;color:#eee5d7;letter-spacing:-.055em}
+.world-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px 18px;margin-top:27px}
+.world-story,.world-archive{display:inline-flex;gap:11px;align-items:center;font-weight:700;min-height:45px;font-size:13px}
+.world-story{padding-inline:14px;background:#f5c77f;color:#152031;border-radius:2px}.world-story:hover{background:#ffe1a8}
+.world-archive{color:#f0e6d5}.world-archive:hover{text-decoration:underline;text-underline-offset:4px}
+.world-actions span{font-size:16px}
+.zoom-guide[hidden]{display:none}
+.zoom-guide{display:flex;align-items:center;justify-content:space-between;gap:12px;position:absolute;bottom:22px;right:0;left:55%;color:#fff1db}
+.zoom-hint{margin:0;color:#fff1dc;background:#0b1425c4;border:1px solid #f2cd8c43;border-radius:3px;padding:5px 8px;font-size:13px;white-space:nowrap}
+.zoom-hint [aria-hidden]{color:#f4c67a;margin-right:3px}
+.zoom-stops{display:flex;gap:9px}.zoom-stops button{position:relative;min-width:44px;min-height:44px;padding:0 5px;background:none;border:0;color:#e4e0d8;font-size:13px;white-space:nowrap}
+.zoom-stops button::after{content:"";position:absolute;left:4px;right:4px;bottom:3px;height:1px;background:currentColor;opacity:.25}
+.zoom-stops button[aria-current=step]{color:#ffcf83}.zoom-stops button[aria-current=step]::after{opacity:1;height:2px}
+.editor-note{background:#eae1d1;color:#252823}
+.editor-inner{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,4fr);gap:20px 34px;padding-block:clamp(28px,4.6vw,68px)}
+.editor-inner h2{margin:4px 0 0;width:max-content;border-top:2px solid #9c7547;padding-top:6px;font:750 14px/1.4 Arial,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.02em}
+.editor-label p{margin-top:8px!important;font-size:12px!important;color:#5f4e35;font-weight:700;letter-spacing:-.025em}
+.editor-inner p{max-width:850px;margin:0;font-size:clamp(16px,1.6vw,22px);line-height:1.7;letter-spacing:-.035em;word-break:keep-all}
+.editor-inner p+p{margin-top:.64em}
+.landing-universe .collection{background:#111210;padding-top:clamp(33px,6vw,80px)}
+.archive-heading{display:flex;justify-content:space-between;align-items:end;gap:7px 14px;margin-bottom:20px}
+.archive-heading h2{font-size:clamp(47px,5.4vw,84px);line-height:1.05;letter-spacing:-.068em;margin:6px 0 0}
+.archive-kicker{color:var(--gold);font-weight:720;font-size:14px;margin:0}
+.archive-deck{color:#ccc5b6;font-size:15px;margin:0 0 3px}
+.piano-fold{margin-bottom:20px;border:1px solid #8e77564d;border-radius:3px;background:#1b1c17}
+.piano-fold summary{display:flex;justify-content:space-between;align-items:center;min-height:53px;padding:9px 14px;color:#f0e6d6;cursor:pointer;list-style:none}
+.piano-fold summary::-webkit-details-marker{display:none}.piano-fold summary::after{content:"+";color:#e3be87;font-size:20px}
+.piano-fold[open] summary::after{content:"−"}.piano-fold summary:hover{background:#ffffff08}
+.piano-fold summary span{display:flex;align-items:baseline;gap:11px;flex-wrap:wrap}.piano-fold summary b{font-size:15px}
+.piano-fold summary small{color:#d3bea1;font-size:12px}
+.piano-content{display:grid;grid-template-columns:minmax(0,500px) 1fr;gap:18px;align-items:end;padding:9px 17px 16px}
+.piano-content .playable{position:static;width:100%;margin:0}
+.piano-content .hero-next{position:static;justify-self:end;min-width:0;max-width:100%;margin:0;transform:none}
+.piano-content .hero-next strong{font-size:19px}
+.landing-universe .chapter-cards{padding-bottom:10px}
+@media(max-width:700px){
+  .landing-universe{--gutter:5%}.world{--zoom-run:clamp(104px,14svh,130px)}
+  .world-pin{min-height:max(535px,calc(100svh - var(--header)))}
+  .world-inner{display:block;padding-block:24px 68px}
+  .world-signature{position:static;margin-bottom:23px}
+  .world-copy{width:100%}
+  .world-brand{font-size:16px;margin-bottom:8px}.world h1{font-size:clamp(49px,13vw,78px)}
+  .world-lead{font-size:16px;margin-top:9px}.world-lead span{display:block}
+  .world-actions{gap:4px 13px;margin-top:13px}
+  .world-story,.world-archive{font-size:12px;gap:5px}.world-story{padding-inline:9px}.world-archive{border:1px solid #e9c89170;border-radius:2px;padding-inline:9px;background:#ffffff09;white-space:nowrap}
+  .world-scene{inset:299px 0 0}
+  .world-scene::after{background:linear-gradient(180deg,var(--navy),#0a132336 15%,transparent 29%),linear-gradient(0deg,var(--navy),#0a132313 23%,transparent 43%)}
+  .zoom-guide{left:0;bottom:12px}.zoom-hint{font-size:13px;background:#0b1425ed}.zoom-stops{gap:5px}
+  .editor-inner{display:block;padding-block:24px 28px}.editor-inner h2{margin:0 0 10px}
+  .editor-inner p{font-size:15px}.editor-label{margin-bottom:13px}.editor-label h2{margin-bottom:4px}
+  .archive-heading{display:block;margin-bottom:13px}.archive-heading h2{font-size:45px}
+  .archive-deck{font-size:13px;margin-top:7px}.piano-fold summary span{gap:3px 9px}
+  .piano-content{grid-template-columns:1fr;padding:8px 13px 12px;gap:8px}
+  .piano-content .hero-next{justify-self:start}
+  .piano-content .keybed{height:99px}
+}
+@media(max-width:350px){.world-actions{gap:4px 9px}.world-archive{font-size:11px}.zoom-stops{gap:2px}.world-scene{top:307px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.chapter-card,.chapter-art{transition:none}}
+
+@media(max-width:700px) and (max-height:610px){
+  .world-pin{min-height:max(472px,calc(100svh - var(--header)))}
+  .world-inner{padding-top:15px}
+  .world-signature{margin-bottom:11px}
+  .world-brand{margin-bottom:4px}
+  .world h1{font-size:45px}
+  .world-lead{margin-top:4px}
+  .world-actions{margin-top:9px}
+  .world-scene{top:266px}
+  .zoom-guide{bottom:max(7px,env(safe-area-inset-bottom))}
+}
