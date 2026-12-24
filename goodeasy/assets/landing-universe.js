@@ -12,8 +12,6 @@
   const compact = matchMedia("(max-width:700px)");
   const reduced = matchMedia("(prefers-reduced-motion:reduce)");
   const clamp = value => Math.min(1, Math.max(0, value));
-  // The alley composition sits halfway through the original three-layer zoom.
-  const alleyEnd = 0.5;
   let width, height, dpr, span, origin, frame, position = -1;
   let lastPaint;
 
@@ -51,13 +49,15 @@
       const x = width * (compact.matches ? .5 : .58);
       const y = height * .49;
       const source = Math.max(height*(compact.matches?1.15:1.44),width*(compact.matches?1.1:.84));
-      const size = source*Math.exp(Math.log(.038)*progress);
+      // Keep the lit house legible even when the hero is unusually wide or short.
+      const alleySize = Math.max(source * Math.sqrt(.038), width * .25);
+      const size = source * Math.pow(alleySize / source, progress);
       function stamp(tile,scale,alpha=1) {
         if (alpha<=0) return;
         ctx.globalAlpha=alpha;
         ctx.drawImage(tile,x-scale/2,y-scale/2,scale,scale);
       }
-      stamp(city,size*11.05,clamp((progress-.06)*3.1));
+      stamp(city,size*11.05,clamp((progress-.12)*1.55));
       stamp(lane,size*3.32);
       stamp(house,size,1);
       ctx.globalAlpha=1;
@@ -76,7 +76,7 @@
           else b.removeAttribute("aria-current");
         });
       }
-      const zoom=(reduced.matches ? next : progress)*alleyEnd;
+      const zoom=reduced.matches ? next : progress;
       if (zoom!==lastPaint) {
         paint(zoom);
         lastPaint=zoom;
