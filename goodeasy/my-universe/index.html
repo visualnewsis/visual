@@ -40,6 +40,8 @@ footer{bottom:max(9px,2vh,env(safe-area-inset-bottom));gap:20px;color:#e5eaf1;fo
 @media(max-height:520px){.heading,.home .heading{top:11%}h1,.home h1{font-size:28px}#line{font-size:12px;margin-top:2px}.reading{bottom:12%}#metric{font-size:15px}#extra{font-size:11px;margin-top:2px}#index{display:none}}
 #hero{position:absolute;top:clamp(70px,9.5vh,145px);left:50%;width:min(87vw,53vh,620px);transform:translateX(-50%);text-align:center;color:#fff9e8;text-shadow:0 2px 12px #000a;pointer-events:none}
 #hero .pre{margin-top:clamp(8px,1.9vh,30px);font-weight:500;font-size:clamp(15px,min(2.52vh,4.56vw),25px);letter-spacing:-.025em;color:#fff6e7}
+#hero .byline{margin:clamp(6px,1.3vh,16px) 0 0;font-size:clamp(12px,1.6vh,15px);font-weight:500;line-height:1.45;letter-spacing:.02em;color:#d0d6e0;text-shadow:0 1px 5px #030819,0 0 12px #030819}
+@media(max-height:540px){#hero .byline{margin-top:3px;font-size:11px}}
 #hero h2{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-family:"AppleMyungjo","Nanum Myeongjo","Batang",serif;line-height:1.15;font-size:clamp(48px,min(11.4vh,16.5vw),135px);font-weight:500;letter-spacing:0}
 
 #hero .pre{display:flex;justify-content:space-between;white-space:pre;line-height:1.45}
@@ -118,7 +120,7 @@ body{--bar:calc(64px + env(safe-area-inset-top,0px));padding-top:var(--bar)}
 <body><main><div id="story"><section id="stage" aria-label="나의 우주" class="home"><canvas id="sky" aria-hidden="true"></canvas><div class="shade"></div>
 <button id="rice" aria-label="달토끼 자세히 보고 절구에서 별가루 피우기" hidden></button>
 <div class="episode-nav"><button id="brand" title="맨 처음으로"><svg viewBox="0 0 28 28" fill="none" stroke="#ffda95" stroke-width="1.5"><circle cx="14" cy="14" r="9"/><ellipse cx="14" cy="14" rx="14" ry="4" transform="rotate(-30 14 14)"/><circle cx="22" cy="4" r="1.8" fill="#ffda95" stroke="none"/></svg>처음으로</button><button id="info">둘러보기 <span>i</span></button></div>
-<div id="hero"><h2 aria-label="나의 우주"><span>나</span><span>의</span><span>우</span><span>주</span></h2><p class="pre">어릴 땐 우리 집이 내 세상의 전부였다</p></div>
+<div id="hero"><h2 aria-label="나의 우주"><span>나</span><span>의</span><span>우</span><span>주</span></h2><p class="pre">어릴 땐 우리 집이 내 세상의 전부였다</p><p class="byline">기획·디렉터 = 안재현 기자</p></div>
 <div id="old"><b id="oldname"></b><span id="oldsize"></span></div>
 <div class="heading" aria-live="polite" aria-atomic="true"><h1 id="name">나의 우주</h1><p id="line">어릴 땐 우리 집이 내 세상의 전부였다</p><p id="artnote">상상도 · 태양계 표식은 실제 크기와 다름</p></div>
 <div class="reading" id="reading"><p id="metric"></p><p id="extra"></p><span id="widths">
