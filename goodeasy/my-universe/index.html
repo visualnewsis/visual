@@ -466,6 +466,19 @@ function spacePath(i,t,k){
  }else{
    nx+=cx*missing;ny-=cy*missing
  }
+ // Keep the incoming limb clear of the introduction on portrait screens.
+ // If lowering it closes the gap, let it enter from farther right instead.
+ if(e.diagonal){
+   const top=.237*H-Y
+   const low=top+b.h*k/2
+   if(ny<low){
+     ny=low
+     const dy=Math.max(0,oldY-ny)
+     const rx=(sun?(a.w+1.22*sizeOf(i+1))*k/2:w)+gap*.65
+     const ry=(sun?(a.h+1.22*sizeOf(i+1))*k/2:h)+gap*.65
+     nx=Math.max(nx,oldX+rx*Math.sqrt(Math.max(0,1-(dy/ry)**2)))
+   }
+ }
  // The older neighbour retires before the new pair occupies the frame.
  const vout=smooth(t/.39)
  let ox=oldX+(s.px-s.x)*k/s.k-vout*W*.72
@@ -473,8 +486,8 @@ function spacePath(i,t,k){
  const leave=1-smooth((t-.012)/.223),enter=smooth((t-.115)/.19)
  return {oldX,oldY,nx,ny,ox,oy,leave,enter}
 }
-function movePlanets(i,t,k){
- const {oldX,oldY,nx,ny,ox,oy,leave,enter}=spacePath(i,t,k)
+function movePlanets(i,t,k,path){
+ const {oldX,oldY,nx,ny,ox,oy,leave,enter}=path
  if(leave>.002){
     g.save();g.globalAlpha*=leave;drawAt(i-1,ox,oy,k);g.restore()
     if(i<terrestrial)caption(i-1,ox,oy,k,leave)
@@ -482,14 +495,20 @@ function movePlanets(i,t,k){
  if(enter>.002){g.save();g.globalAlpha*=enter;drawAt(i+1,nx,ny,k);g.restore()}
  drawAt(i,oldX,oldY,k)
 }
-// Let the current object keep its title until the pair changes focus.
-function stageText(i,t,z){
- if(i<terrestrial-1||i>=solar){
-   return {j:z>solar?Math.min(last,Math.floor(z+.26)):Math.floor(z+(z>=3?.465:.5)),fade:1}
- }
- const cut=i===solar-1?.53:i===solar-2?.693:.654
- const j=i+(t>=cut?1:0)
- return {j,fade:t<cut?1-smooth((t-(cut-.14))/.14):smooth((t-cut)/.123)}
+// Use the projection that was actually drawn. Judge land by the main outline
+// and planets by the disc, so a ring or the corona cannot trigger the title.
+// The decision is positional, including when scrolling backwards or stopping.
+function takesFocus(i,t,x,y,w,h){
+ const visible=(center,span,limit)=>clamp((Math.min(limit,center+span/2)-Math.max(0,center-span/2))/span)
+ const share=visible(C+x,w,W)*visible(Y+y,h,H)
+ // The Sun fills the frame earlier. Japan's bounding box contains open sea.
+ const threshold=i===solar-1?.47:i===korea?.64:.76
+ return t>=.8 || (t>=(i===solar-1?.48:.55)&&share>=threshold)
+}
+function stageText(i,t,next){
+ if(i<3)return i+(t>=(i===2?.635:.5)?1:0)
+ if(i>=solar)return Math.min(last,Math.floor(i+t+.26))
+ return next?i+1:i
 }
 function arrange(){
  frames=[];tall=H>W*1.25
@@ -578,15 +597,17 @@ function compare(i,t,k){
    const rx=(a.w+b.w*(i===10?.65:1))*k*.5,ry=(a.h+b.h*(i===10?.68:1))*k*.5
    nx=Math.max(nx,oldX+rx*Math.sqrt(Math.max(0,1-((oldY-ny)/ry)**2)))
  }
+ const next=takesFocus(i,t,nx,ny,b.w*k,b.h*k)
  if(i>3){
    let j=i-1,pr=bounds(j)
    // Carry the earlier object past the left edge as its successor takes its place.
    let x=lerp(start.px,Math.min(-W*.52-pr.w*k*.55,end.px-(pr.w+a.w)*k*.5-W*.1),smooth(t))
    let y=lerp(start.py,end.py,smooth(t))
-   drawAt(j,x,y,k);caption(j,x,y,k,1-smooth((t-.12)/.44))
+   drawAt(j,x,y,k);caption(j,x,y,k,next?0:1-smooth((t-.12)/.44))
  }
  g.save();g.globalAlpha*=smooth(t/.25);drawAt(i+1,nx,ny,k);g.restore();drawAt(i,oldX,oldY,k)
- caption(i,oldX,oldY,k,smooth((t-.44)/.34))
+ if(next)caption(i,oldX,oldY,k,1)
+ return next
 }
 const rice=$('rice')
 let look=0, zoomFrame=0
@@ -664,7 +685,7 @@ const rayStart=.14,rayEnd=.83
 function paint(position){
  const phase=position-india, detour=phase>0&&phase<1&&!flight
  const lunar=detour?smooth((phase-.02)/.16)*(1-smooth((phase-holdUntil-.025)/.198)):0
- const moonPage=lunar>.5, wide=W>=540&&W>=H*.94
+ const moonPage=detour&&phase>=.22&&phase<holdUntil+.10, wide=W>=540&&W>=H*.94
  const inspecting=detour&&!wide&&phase>=.23&&phase<=holdUntil+.09
  if(!inspecting&&zoomFrame){cancelAnimationFrame(zoomFrame);look=zoomFrame=0}
  const closeup=look*smooth((phase-.23)/.06)*(1-smooth((phase-holdUntil)/.09))
@@ -679,10 +700,17 @@ function paint(position){
  g.setTransform(rho,0,0,rho,C*rho,Y*rho);backdrop(lerp(z,terrestrial,lunar),k)
  let opening=1-smooth(z/.8)
  g.translate(0,H*.067*opening)
+ let path,next=false
  if(z<=3)village(z,k)
- else if(pan&&i>=terrestrial-1)movePlanets(i,t,k)
- else if(detour)compareMoon(phase,moonSize,wide)
- else if(pan)compare(i,t,k)
+ else if(pan&&i>=terrestrial-1){
+   path=spacePath(i,t,k)
+   movePlanets(i,t,k,path)
+   const disc=sizeOf(i+1)*k
+   next=takesFocus(i,t,path.nx,path.ny,disc,disc)
+ }else if(detour){
+   compareMoon(phase,moonSize,wide)
+   next=phase>holdUntil
+ }else if(pan)next=compare(i,t,k)
  else{
  if(i===solar){
    const f=frames[solar]
@@ -755,7 +783,7 @@ if(detour){
  $('widths').style.setProperty('--pitch',pitch+'px')
  $('widths').style.setProperty('--span',moonSize*4000/3475+'px')
 }
-const {j,fade}=stageText(i,t,z),v=scenes[j]
+const j=stageText(i,t,next),v=scenes[j]
 const page=moonPage?moonStop:j
 rice.hidden=!detour||phase<.28||phase>holdUntil
 if(!rice.hidden){
@@ -765,69 +793,54 @@ if(!rice.hidden){
 }
 else if(rice.childElementCount)rice.replaceChildren()
 const cosmo=!moonPage&&j>=terrestrial&&j<=solar
-let alpha=j===1?smooth((z-.5)/.19):fade
+let alpha=i===0?smooth((z-.5)/.12):1
 let leftOpacity=1,rightOpacity=1
-if(i>=terrestrial-1&&i<solar){
- if(i===solar-1&&tall)alpha*=1-smooth((t-.37)/.14)*(1-smooth((t-.65)/.14))
- if(j===i){
-   leftOpacity=1-smooth(t/.115)
-   rightOpacity=1-smooth((t-.17)/.215)
- }else{
-   leftOpacity=smooth((t-.655)/.143)
-   rightOpacity=smooth((t-.68)/.137)
- }
-}else if(i===solar){
- leftOpacity=rightOpacity=1-smooth(t/.19)
+// Drop only the departing neighbour. The active reading stays legible.
+if(i===j&&i>=4&&i<solar){
+ leftOpacity=1-smooth(t/(detour?.104:i<terrestrial-1?.31:.115))
 }
 if(cosmo){
  const f=frames[j],floor=Math.min(W*.22,84)
  const e=$('stage').style
  let left=f.px,right=f.x
  if(i<solar){
-    const path=spacePath(i,t,k)
     if(j===i){
       left=path.ox;right=path.oldX
-      if(!tall&&H>=540)rightOpacity=fade
     }else{
       left=path.oldX;right=path.nx
-      if(!tall&&H>=540&&t>.72)rightOpacity*=1-smooth((right-W*.5+floor)/floor)
     }
  }else{left*=k/f.k;right*=k/f.k}
  e.setProperty('--left',clamp(C+left,floor,W-floor)+'px')
  e.setProperty('--right',clamp(C+right,floor,W-floor)+'px')
 }
-if(lunar>0){
- const visibility=smooth(Math.abs(2*lunar-1))
- alpha=moonPage?visibility:alpha*visibility
- leftOpacity=moonPage?0:leftOpacity*visibility
- rightOpacity=moonPage?visibility*smooth((phase-.18)/.115)*(1-smooth((phase-holdUntil)/.10))*(1-closeup):rightOpacity*visibility
+if(moonPage){
+ leftOpacity=0
+ rightOpacity=1-closeup
 }
 // The dashed ring is one light-year in radius. The gold ray changes length
 // with the camera, so its travel time must be the only scale caption in transit.
-const lightYear=j===last-1
-if(lightYear){
+const scaling=i>=solar&&j<last
+if(scaling){
  const ring=i===j ? 1-smooth((t-.025)/(rayStart-.025)) : smooth((t-rayEnd)/.13)
  alpha=rightOpacity=ring
+ if(i===solar)leftOpacity=ring
 }
-const hideRing=lightYear&&alpha===0
+const hideRing=scaling&&alpha===0
 if($('reading').inert!==hideRing)$('name').parentElement.inert=$('reading').inert=hideRing
 $('name').parentElement.style.opacity=alpha
 $('old').style.opacity=leftOpacity
 $('reading').style.opacity=rightOpacity
-// Retain the same physical diameter as the current object moves from
-// the right-hand reading to the left. No cross-fade to an empty frame.
-const between=i>=terrestrial&&i<solar
-const compact=tall||H<540||W/H===.8
-const carry=!moonPage&&between&&compact&&t>.145&&t<.8
+// On compact screens the current measurement slides to the left column
+// before its neighbour takes over the right column.
+const between=i>=4&&i<solar&&!detour
+const compact=tall||H<540||(W/H===.8&&i<terrestrial-1)
+const carry=between&&compact&&t>.145&&t<.8
 const oldSide=i!==j
 $('stage').classList.toggle('carry',carry)
-if(between){
- const moving=$(oldSide?'old':'reading')
- moving.style.opacity='1'
- if(carry){
-   const x=lerp(72,26,smooth((t-.185)/.52))
-   $('stage').style.setProperty('--slide',(x-(oldSide?26:72))+'vw')
- }
+if(carry){
+ const distance=H<540?27:46
+ const slide=smooth((t-.185)/.36)
+ $('stage').style.setProperty('--slide',distance*((oldSide?1:0)-slide)+'vw')
 }
 $('old').classList.toggle('follow',carry&&oldSide)
 $('reading').classList.toggle('follow',carry&&!oldSide)
