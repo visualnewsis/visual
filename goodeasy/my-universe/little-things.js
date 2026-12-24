@@ -207,7 +207,7 @@ window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,re
   }
   const end=$('ending'), meal=$('supper'), room=meal.querySelector('img'), reply='네~ 금방 가요'
   const timers=new Set(), played=new Set()
-  let current=-1, coming=false, arrived=false, walking=false, autoReturn=null
+  let current=-1, coming=false, arrived=false, walking=false
   let seenHome=false, mealTimer=null
   function later(t,fn){
     const id=setTimeout(()=>{timers.delete(id);fn()},t)
@@ -227,7 +227,7 @@ window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,re
     stage.classList.remove('inside','backyard')
   }
   function leave(){
-    walking=false;autoReturn=null
+    walking=false
     cancelAnimationFrame(bicycleFrame);bicycleFrame=0
     cancelAnimationFrame(rAF);rAF=0;dragon.onload=null
     if(beast.classList.contains('glide')){
@@ -252,14 +252,6 @@ window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,re
     e.textContent=copy;e.classList.add('speak')
     later(2050,()=>{e.classList.remove('speak');later(240,()=>e.textContent='')})
   }
-  function pauseReturn(){
-    if(autoReturn===null)return
-    clearTimeout(autoReturn);timers.delete(autoReturn)
-    autoReturn=null
-    end.classList.remove('answer')
-    end.textContent='집으로 돌아가기'
-    end.removeAttribute('aria-label')
-  }
   function call(){
     if(walking||current!==last)return
     walking=true
@@ -273,8 +265,7 @@ window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,re
       end.textContent=reply
       end.classList.replace('listening','answer')
       end.setAttribute('aria-label',reply+' · 집으로 돌아가기')
-      autoReturn=later(1930,()=>{
-        autoReturn=null
+      later(1930,()=>{
         if(current===last&&!document.hidden&&!$('details').open)returnHome()
       })
     })
@@ -470,10 +461,10 @@ window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,re
     else if(!document.documentElement.classList.contains('returning'))leave()
   })
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!e.defaultPrevented&&!$('details').open){
+    if(e.key==='Escape'&&!document.documentElement.classList.contains('calling')&&!e.defaultPrevented&&!$('details').open){
       if(!meal.hidden)meal.click()
       else if(current!==-1){leave();walking=false}
     }
   })
-  return {draw,jump,home,cancelReturn,pauseReturn}
+  return {draw,jump,home,cancelReturn}
 }

@@ -116,7 +116,7 @@ body{--bar:calc(64px + env(safe-area-inset-top,0px));padding-top:var(--bar)}
 #stage .episode-nav{top:clamp(4px,1.6vh,20px)}
 #story{min-height:calc(100vh - var(--bar))}
 </style>
-<link rel="stylesheet" href="little-things.css?v=20261224-replay">
+<link rel="stylesheet" href="little-things.css?v=20261224-call-lock">
 </head>
 <body><main><div id="story"><section id="stage" aria-label="나의 우주" class="home"><canvas id="sky" aria-hidden="true"></canvas><div class="shade"></div>
 <button id="rice" aria-label="달토끼 자세히 보고 절구에서 별가루 피우기" hidden></button>
@@ -146,7 +146,7 @@ body{--bar:calc(64px + env(safe-area-inset-top,0px));padding-top:var(--bar)}
 <a href="https://science.nasa.gov/image-detail/hubble-jupiter-5jan2024-stsci-01hpmmsxbevgs2hk67vyvnveg5/">목성</a> · Hubble, NASA, ESA, STScI, Amy Simon (NASA-GSFC)<br>
 <a href="https://svs.gsfc.nasa.gov/3828/">태양</a> · NASA/SDO, AIA, NASA Scientific Visualization Studio</p>
 <p>크리에이티브 디렉터 = 안재현</p></dialog>
-<script src="little-things.js?v=20261224-replay"></script>
+<script src="little-things.js?v=20261224-call-lock"></script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id),cn=$('sky'),g=cn.getContext('2d',{alpha:false}),T=Math.PI*2,LY=9.46073e15,clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),smooth=v=>(v=clamp(v),v*v*(3-2*v)),lerp=(a,b,t)=>a+(b-a)*t;
@@ -858,13 +858,25 @@ let pendingStep=null,stepTimer=0;let target=0,lastTime=0
 function tick(now){let dt=Math.min(45,now-lastTime||16);lastTime=now;pos=lerp(pos,target,reduced?1:1-Math.exp(-dt/72));if(Math.abs(pos-target)<.001)pos=target;if(pendingStep!==null&&Math.abs(pos-pendingStep)<.003){clearTimeout(stepTimer);pendingStep=null}paint(pos);raf=pos!==target?requestAnimationFrame(tick):0}
 const pageRoot=document.documentElement
 function returning(){return pageRoot.classList.contains('returning')}
+function locked(){return returning()||pageRoot.classList.contains('calling')}
 function finished(){return !$('replay').hidden}
 function scroll(){
  if(finished())return
+ // Catch a fling before the first dialogue timer, even if it jumped past the stage.
+ // Use the same threshold as the first frame titled 우리 은하.
+ if(!returning()&&(pendingStep===null||pendingStep===last)&&
+    (pageRoot.classList.contains('calling')||scrollY>=stepAt(last-.26)*step)){
+   pageRoot.classList.add('calling')
+   const homeY=Math.round(steps[last]*step)
+   if(Math.abs(scrollY-homeY)>.5)window.scrollTo({top:homeY,behavior:'instant'})
+   target=last
+   if(!raf)raf=requestAnimationFrame(tick)
+   return
+ }
  let a=clamp(scrollY/step,0,steps[last]),k=steps.findIndex(n=>n>a);target=k<0?last:clamp(k-1+(a-steps[k-1])/(steps[k]-steps[k-1]),0,last);if(Math.abs(target-Math.round(target))<.003)target=Math.round(target);if(!raf)raf=requestAnimationFrame(tick)}
 function go(i){
  stopTrip(true);extras.jump(i)
- pageRoot.classList.remove('returning','finished')
+ pageRoot.classList.remove('calling','returning','finished')
  $('replay').hidden=true
  pendingStep=clamp(i,0,last);clearTimeout(stepTimer)
  stepTimer=setTimeout(()=>{pendingStep=null;drawLater()},1800)
@@ -878,7 +890,7 @@ $('replay').onclick=()=>{
 }
 $('brand').onclick=$('return').onclick=$('ending').onclick=()=>go(0);$('info').onclick=()=>$('details').showModal();$('close').onclick=()=>$('details').close()
 for(const i of stops){let b=document.createElement('button');b.textContent=i===moonStop?'달':scenes[i][0];b.onclick=()=>go(i);$('browse').appendChild(b)}
-addEventListener('keydown',e=>{if(returning()||finished()||e.target.closest?.('.vnh-header,.vns-carousel')||scrollY>steps[last]*step+H*.43||$('details').open||e.altKey||e.ctrlKey||e.metaKey)return;let sign={ArrowDown:1,ArrowRight:1,PageDown:1,ArrowUp:-1,ArrowLeft:-1,PageUp:-1}[e.key];if(e.defaultPrevented)return;if(sign>0&&scrollY>=steps[last]*step-1)return;if(sign){e.preventDefault();const at=pendingStep??pos
+addEventListener('keydown',e=>{if(locked()||finished()||e.target.closest?.('.vnh-header,.vns-carousel')||scrollY>steps[last]*step+H*.43||$('details').open||e.altKey||e.ctrlKey||e.metaKey)return;let sign={ArrowDown:1,ArrowRight:1,PageDown:1,ArrowUp:-1,ArrowLeft:-1,PageUp:-1}[e.key];if(e.defaultPrevented)return;if(sign>0&&scrollY>=steps[last]*step-1)return;if(sign){e.preventDefault();const at=pendingStep??pos
  const nearest=stops.reduce((a,b)=>Math.abs(b-at)<Math.abs(a-at)?b:a)
  go(stops[clamp(stops.indexOf(nearest)+sign,0,stops.length-1)])}})
 // On the way back the camera owns the scroll position until supper ends.
@@ -903,6 +915,7 @@ function retrace(){
  if(returning()||finished())return
  stopTrip()
  pageRoot.classList.add('returning')
+ pageRoot.classList.remove('calling')
  clearTimeout(stepTimer);pendingStep=null
  extras.home();if(reduced||pos<3){window.scrollTo({top:0,behavior:'instant'});scroll();return}
  let from=pos,start=performance.now(),duration=clamp(from*154,1450,4050)
@@ -921,8 +934,7 @@ function retrace(){
 for(const name of ['wheel','touchmove','keydown'])addEventListener(name,e=>{
  if(name==='keydown'&&!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','PageUp','PageDown','Escape','Home','End',' '].includes(e.key))return
  if(name==='wheel'&&Math.abs(e.deltaY)<1)return
- if(returning()||finished())return
- extras.pauseReturn()
+ if(locked()||finished())return
  if(name!=='keydown'){pendingStep=null;clearTimeout(stepTimer)}
  stopTrip(true)
 },{passive:true})
@@ -931,8 +943,13 @@ $('ending').onclick=retrace
 // A real link or the chapter picker remains an explicit way out.
 $('info').addEventListener('click',()=>{if(returning())finishStory();else stopTrip(true)})
 addEventListener('keydown',e=>{
- if(!returning()||$('details').open||e.ctrlKey||e.metaKey||e.altKey)return
- if(e.key==='Escape'){e.preventDefault();extras.cancelReturn();finishStory();return}
+ if(!locked()||$('details').open||e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.key==='Escape'){
+   e.preventDefault()
+   if(returning()){extras.cancelReturn();finishStory()}
+   else go(last-1)
+   return
+ }
  if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End'].includes(e.key)||
     (e.key===' '&&!e.target.closest?.('button,a')))e.preventDefault()
 },true)
