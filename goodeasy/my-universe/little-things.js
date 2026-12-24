@@ -1,6 +1,6 @@
 // A separate overlay follows the coordinates used by the scale renderer.
 // Changing scenes cancels all callbacks belonging to the previous shot.
-window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,refresh,returnHome}) {
+window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,refresh,returnHome,finishStory}) {
   const $=id=>document.getElementById(id)
   const root=document.createElement('div')
   root.id='tales'
@@ -237,7 +237,7 @@ window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,re
     }
     timers.forEach(clearTimeout);timers.clear()
     stage.classList.remove('backyard')
-    room.onload=null
+    room.onload=room.onerror=null
     closeMeal()
     for(const el of root.querySelectorAll('.prop'))el.className='prop'
     $('thought').className='';$('thought').textContent=''
@@ -281,13 +281,21 @@ window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,re
     later(4730,()=>{e.className='';$('echo').classList.remove('ring')})
     later(5930,()=>{walking=false;words.textContent=''})
   }
+  function backToYard(){
+    closeMeal()
+    if(document.documentElement.classList.contains('returning'))finishStory()
+    else $('lightWindow').focus({preventScroll:true})
+  }
   function dinner(){
     if(!arrived||current!==0||!room.naturalWidth||!meal.hidden)return
     stage.classList.add('inside');meal.hidden=false
     if(document.activeElement===$('lightWindow'))meal.focus({preventScroll:true})
-    mealTimer=later(5600,()=>{if(!meal.hidden){closeMeal();$('lightWindow').focus({preventScroll:true})}})
+    // The first star peaks at .68s + 35% of its 2.65s animation.
+    meal.disabled=true
+    later(1900,()=>{meal.disabled=false})
+    mealTimer=later(5600,backToYard)
   }
-  meal.onclick=()=>{closeMeal();$('lightWindow').focus({preventScroll:true})}
+  meal.onclick=backToYard
   $('lightWindow').onclick=dinner
   $('echo').onclick=call
   // The same illustration as the dragon from 320 floors. Keep the head rigid
@@ -333,11 +341,21 @@ window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,re
     if(n===0&&coming){
       coming=false;arrived=true;refresh()
       stage.classList.add('backyard')
+      $('lightWindow').disabled=true
       later(500,()=>classes('santa','pass'))
       later(5100,()=>{
-        if(room.naturalWidth)dinner()
-        else if(!room.complete)room.onload=dinner
-        if(meal.hidden)stage.classList.remove('backyard')
+        // A missing or stalled image must never trap the visitor.
+        const ready=()=>{
+          room.onload=room.onerror=null
+          $('lightWindow').disabled=!room.naturalWidth
+          if(room.naturalWidth)dinner()
+          else backToYard()
+        }
+        if(room.complete)ready()
+        else {
+          room.onload=room.onerror=ready
+          later(2400,()=>{if(room.onload===ready)ready()})
+        }
       })
     }
     if(n===1&&!played.has(n)){
@@ -364,6 +382,7 @@ window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,re
   }
   function draw(info){
     const {z,j,k,W,H,C,Y,anchors,flight,target,jumping,end:limit}=info
+    if(document.hidden&&document.documentElement.classList.contains('returning'))return
     if(document.hidden||$('details').open||flight||scrollY>limit+H*.43){
       if(current!==-1)leave()
       return
@@ -437,7 +456,7 @@ window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,re
   function jump(n){
     if(current===korea&&n===korea+1)return
     leave();coming=false
-    if(n===0){arrived=false;seenHome=false;played.clear()}
+    if(n===0||!$('replay').hidden){arrived=false;seenHome=false;played.clear()}
   }
   function home(){
     leave();coming=true;arrived=false
@@ -446,9 +465,12 @@ window.universeTales = function ({stage,reduced,last,korea,moonStop,earth,sun,re
   function cancelReturn(){coming=false;leave();refresh()}
   $('details').addEventListener('close',refresh)
   $('info').addEventListener('click',leave)
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();else refresh()})
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden)refresh()
+    else if(!document.documentElement.classList.contains('returning'))leave()
+  })
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!$('details').open){
+    if(e.key==='Escape'&&!e.defaultPrevented&&!$('details').open){
       if(!meal.hidden)meal.click()
       else if(current!==-1){leave();walking=false}
     }
