@@ -78,6 +78,7 @@ footer{bottom:max(9px,2vh,env(safe-area-inset-bottom));gap:20px;color:#e5eaf1;fo
 #crossing span{display:block;font-size:.96em;color:#ccd7e6}
 #stage.galaxy #metric{font-size:clamp(17px,2.6vh,26px)}
 #stage.flying :is(.heading,.reading,#index,#unit,#return,#old,#ending){visibility:hidden}
+html.returning #stage.home :is(#hero,.reading,footer){visibility:hidden}
 @media(max-height:680px){
 #stage.galaxy #reading{bottom:calc(6% + 48px)!important}
 #stage.galaxy #ending{bottom:6%!important}
